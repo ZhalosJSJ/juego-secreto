@@ -20,6 +20,7 @@ internal sealed class Aplicacion : ApplicationContext
     readonly Reproductor reproductor;
     readonly Mezclador mezclador;
     readonly Rendimiento rendimiento;
+    readonly Carpeta carpeta;
     readonly Actualizaciones actualizaciones;
     readonly Fondos fondos;
     Action? accionDelGlobo;
@@ -76,6 +77,7 @@ internal sealed class Aplicacion : ApplicationContext
         reproductor = new Reproductor(this);
         mezclador = new Mezclador(this);
         rendimiento = new Rendimiento(this);
+        carpeta = new Carpeta(this);
         actualizaciones = new Actualizaciones(this);
         fondos = new Fondos(this);
         if (escritorioPedido is not null)
@@ -405,6 +407,7 @@ internal sealed class Aplicacion : ApplicationContext
         bool atajosDeMusica = Config.Atajos.Keys.Any(k => k is "alternar" or "siguiente" or "anterior");
         _ = reproductor.Activar(atajosDeMusica || widgets.Any(w => w.Ajustes.Integrado == "reproductor"));
         rendimiento.Activar(widgets.Any(w => w.Ajustes.Integrado == "rendimiento"));
+        carpeta.Activar(widgets.Any(w => w.Ajustes.Integrado == "carpeta"));
     }
 
     void CerrarWidgets()
@@ -476,10 +479,13 @@ internal sealed class Aplicacion : ApplicationContext
                 case "reproductor": reproductor.Pedir(); break;
                 case "mezclador": mezclador.Enviar(); break;
                 case "rendimiento": rendimiento.Pedir(); break;
+                case "carpeta": carpeta.Pedir(ventana); break;
                 case "ajustes": EnviarAjustes(ventana); break;
                 case "notas": EnviarNotas(ventana); break;
             }
         }
+        if (mensaje.TryGetProperty("carpeta", out var orden) && orden.ValueKind == JsonValueKind.Object)
+            carpeta.Accion(ventana, orden);
         if (mensaje.TryGetProperty("notas", out var notas) && notas.ValueKind == JsonValueKind.Object && Texto(notas, "texto") is { } textoNotas)
             GuardarNotas(ventana, textoNotas);
         if (Texto(mensaje, "accion") is { } accion)
@@ -667,7 +673,7 @@ internal sealed class Aplicacion : ApplicationContext
             var nombre = string.IsNullOrWhiteSpace(ajustes.Titulo) ? id : ajustes.Titulo!;
             raiz.DropDownItems.Add(new ToolStripMenuItem(Recortar(nombre), null, (_, _) => AlternarWidget(id)) { Checked = efectivos.ContainsKey(id) });
         }
-        var faltan = Config.IncluidosQueFaltan().ToList();
+        var faltan = Config.IncluidosParaAgregar().ToList();
         raiz.DropDownItems.Add(new ToolStripSeparator());
         if (faltan.Count > 0)
         {
@@ -708,6 +714,7 @@ internal sealed class Aplicacion : ApplicationContext
     void AgregarWidget(string idDeseado, AjustesWidget ajustes)
     {
         var id = Config.IdLibre(idDeseado);
+        ajustes.Activo = true;
         Config.Widgets[id] = ajustes;
         if (EscritorioActual?.Widgets is { } lista)
             lista[id] = new WidgetEnEscritorio();
@@ -743,6 +750,9 @@ internal sealed class Aplicacion : ApplicationContext
 
     static double Numero(JsonElement objeto, string clave) =>
         objeto.TryGetProperty(clave, out var valor) && valor.ValueKind == JsonValueKind.Number ? valor.GetDouble() : 0;
+
+    /// <summary>Los widgets abiertos de un widget incluido (puede haber varios, por ejemplo varias carpetas).</summary>
+    public List<VentanaWidget> WidgetsDe(string integrado) => widgets.Where(w => w.Ajustes.Integrado == integrado).ToList();
 
     public void EnviarA(string integrado, string json)
     {
@@ -912,6 +922,7 @@ internal sealed class Aplicacion : ApplicationContext
         actualizaciones.Dispose();
         organizador.Dispose();
         rendimiento.Dispose();
+        carpeta.Dispose();
         baterias.Dispose();
         reproductor.Dispose();
         mezclador.Dispose();

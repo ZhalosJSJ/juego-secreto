@@ -193,6 +193,15 @@ Mientras mantiene **Espacio** sobre el Gran Sabio (es decir, mientras graba), lo
 
 El widget `rendimiento` muestra el uso del procesador, la memoria y, con tarjeta NVIDIA, la GPU (uso, VRAM y temperatura), cada segundo. Con otra tarjeta, muestra solo CPU y memoria.
 
+## Carpeta de aplicaciones
+
+El widget **Aplicaciones** funciona como una carpeta del celular: íconos de los programas con ventana abierta, para dejarlos a mano en un escritorio. Se agrega desde la bandeja (**Widgets → Agregar widget incluido → Aplicaciones**) o en Configuración → Widgets, y se puede repetir para tener varias carpetas.
+
+- **Clic en un ícono**: trae esa aplicación al frente (si estaba minimizada, la restaura). Si tiene varias ventanas, un número lo indica y el siguiente clic pasa a la otra.
+- **✎ (editar)**: elige entre **Todo lo abierto** (la carpeta sigue lo que abre y cierra) y **Las que yo elija** (solo las suyas). En ese modo, **+** agrega una aplicación de las abiertas y **—** la quita. Las elegidas que están cerradas se ven atenuadas: un clic las abre. Un punto verde marca las abiertas.
+- Lo elegido se guarda en `estado.json`. El título se cambia con `"opciones": { "titulo": "Trabajo" }`.
+- No aparecen las aplicaciones de la Tienda que corren dentro de ApplicationFrameHost (Calculadora, Configuración de Windows…).
+
 ## Reproductor y volúmenes
 
 El widget muestra **lo que se esté escuchando**, venga de donde venga: Spotify, YouTube en el navegador, el Reproductor multimedia de Windows… Usa el mismo control que las teclas de reproducción del teclado, así que no hay que configurar nada por app. Trae carátula, progreso (clic en la barra para saltar), anterior/pausa/siguiente, y las teclas **Espacio**, **←** y **→** cuando el widget tiene el foco. Si varias apps suenan a la vez, aparece un selector para elegir cuál mostrar.

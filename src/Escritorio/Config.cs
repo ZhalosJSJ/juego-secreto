@@ -44,7 +44,7 @@ public sealed class Config
     [JsonPropertyName("formato")]
     public int Formato { get; set; }
 
-    public const int FormatoActual = 3;
+    public const int FormatoActual = 4;
 
     public static readonly string[] AccionesDeAtajo = ["alternar", "siguiente", "anterior", "libre", "configuracion"];
 
@@ -107,6 +107,16 @@ public sealed class Config
                 Alto = 260,
                 Lado = "centro",
             },
+            // Carpeta de aplicaciones (como las del celular): lo abierto ahora, o las que se elijan.
+            ["carpeta"] = new AjustesWidget
+            {
+                Titulo = "Aplicaciones",
+                Integrado = "carpeta",
+                Activo = false,
+                Ancho = 340,
+                Alto = 260,
+                Lado = "centro",
+            },
         },
         Escritorios =
         {
@@ -155,6 +165,15 @@ public sealed class Config
             .Where(p => p.Value.Integrado is not null && !Widgets.Values.Any(w => w.Integrado == p.Value.Integrado))
             .Select(p => (p.Key, p.Value))
             .ToList();
+
+    /// <summary>Lo que ofrece «Agregar widget incluido»: lo que falta y, además, otra carpeta (puede haber varias).</summary>
+    public IEnumerable<(string Id, AjustesWidget Plantilla)> IncluidosParaAgregar()
+    {
+        var faltan = IncluidosQueFaltan().ToList();
+        if (!faltan.Any(f => f.Plantilla.Integrado == "carpeta"))
+            faltan.Add(("carpeta", PorDefecto().Widgets["carpeta"]));
+        return faltan;
+    }
 
     /// <summary>Un id de widget que no exista todavía: «reloj», «reloj-2», «reloj-3»…</summary>
     public string IdLibre(string deseado)
@@ -400,6 +419,9 @@ public sealed class Estado
 
     /// <summary>Fondos de pantalla que había antes de que un escritorio los cambiara: id de monitor → ruta.</summary>
     [JsonPropertyName("fondosOriginales")] public Dictionary<string, string>? FondosOriginales { get; set; }
+
+    /// <summary>Lo elegido en cada widget «carpeta»: id del widget → sus aplicaciones.</summary>
+    [JsonPropertyName("carpetas")] public Dictionary<string, CarpetaEstado> Carpetas { get; set; } = new();
 }
 
 /// <summary>Posición elegida por el usuario, relativa al área de trabajo de la pantalla del widget.</summary>

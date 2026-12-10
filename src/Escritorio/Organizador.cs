@@ -79,7 +79,7 @@ internal sealed class Organizador : IDisposable
     }
 
     /// <summary>Ventanas «de verdad»: visibles, de primer nivel, con título, sin dueño y que no son herramientas.</summary>
-    static bool EsVentanaPrincipal(IntPtr hwnd)
+    internal static bool EsVentanaPrincipal(IntPtr hwnd)
     {
         if (!Win32.IsWindowVisible(hwnd) || Win32.GetAncestor(hwnd, Win32.GA_ROOT) != hwnd)
             return false;

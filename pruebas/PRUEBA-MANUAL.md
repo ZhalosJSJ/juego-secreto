@@ -110,6 +110,14 @@ Qué mirar: ¿aparecieron en la pantalla correcta? ¿Tienen el tamaño esperado 
 4. Carátula en el navegador: reproduzca una canción conocida en YouTube (Brave). Debe verse la carátula del álbum (no el logo de Brave) en unos segundos; cambie de canción y debe cambiar. Con un video que no es música, no debe aparecer una carátula ajena (sin imagen o la miniatura del video). En `registro.log` queda «Miniatura del navegador: AxB, transparencia=…, logo=…»: si sigue saliendo el logo, mande esa línea.
 5. En Configuración → General → *Reproductor y navegadores*, desmarque «Buscar en Internet la carátula…», guarde y repita: ya no debe consultar nada (y Spotify sigue mostrando su carátula).
 
+## 14. Carpeta de aplicaciones
+
+1. Bandeja → Widgets → Agregar widget incluido → **Aplicaciones**: aparece una cuadrícula con los programas abiertos (Discord, el navegador, el explorador…), cada uno con su ícono y un punto verde. No deben aparecer la barra de tareas, el escritorio ni «Escritorio».
+2. Clic en un ícono de una aplicación minimizada: se restaura y queda al frente. Con un navegador de dos ventanas: el ícono muestra «2» y clics seguidos alternan entre ellas.
+3. Abra y cierre un programa: aparece y desaparece en unos 2 segundos. El ícono de la ventana activa lleva un borde.
+4. ✎ → «Las que yo elija» → **+**: lista lo abierto; agregue dos. Cierre una de ellas: queda atenuada; clic: la abre. **—** la quita. Cierre y abra Escritorio: se conserva.
+5. Agregue una segunda carpeta (Agregar widget incluido → Aplicaciones otra vez) con otra selección: cada una conserva la suya.
+
 ## Si algo falla
 
 - Errores: `%LOCALAPPDATA%\Escritorio\registro.log`.

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Aplicaciones</title>
+  <link rel="stylesheet" href="../comun/estilo.css">
+  <script src="../comun/puente.js"></script>
+  <style>
+    body { display: flex; flex-direction: column; padding: 14px 10px 8px; gap: 6px;
+      background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--acento) 14%, var(--fondo)), var(--fondo)); }
+    .barra-superior { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; min-height: 22px; }
+    .barra-superior .encabezado { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .modo { display: none; gap: 2px; padding: 2px; border-radius: 8px; background: var(--pista); }
+    .editando .modo { display: flex; }
+    .modo button { padding: 2px 8px; border-radius: 6px; font-size: 11px; color: var(--tenue); }
+    .modo button.on { background: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+    #editar { width: 24px; height: 24px; border-radius: 6px; color: var(--tenue); font-size: 14px; display: grid; place-items: center; }
+    #editar:hover, .editando #editar { background: var(--pista); color: var(--tinta); }
+
+    .cuadricula { flex: 1; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); align-content: start; gap: 12px 4px; padding: 6px 2px;
+      scrollbar-width: thin; scrollbar-color: var(--pista) transparent; }
+    .app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px; border-radius: 12px; min-width: 0; }
+    .app .icono { width: 52px; height: 52px; border-radius: 13px; display: grid; place-items: center; background: var(--pista); overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: transform .12s; }
+    .app .icono img { width: 40px; height: 40px; object-fit: contain; }
+    .app .icono b { font-size: 22px; color: var(--tenue); }
+    .app:hover .icono { transform: scale(1.06); }
+    .app:active .icono { transform: scale(.95); }
+    .app .nombre { max-width: 100%; font-size: 11px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+    .app .punto { width: 5px; height: 5px; border-radius: 50%; background: transparent; margin-top: -1px; }
+    .app.abierta .punto { background: var(--bien); }
+    .app.activa .icono { outline: 2px solid var(--acento); outline-offset: 2px; }
+    .app.cerrada .icono { opacity: .55; filter: grayscale(.4); }
+    .app .cuenta { position: absolute; top: -2px; right: 6px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--acento); color: var(--sobre-acento); font-size: 10px; font-weight: 700; text-align: center; line-height: 16px; }
+    .app .menos { display: none; position: absolute; top: -4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #d8dde6; color: #1b2230; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.5); z-index: 2; }
+    .editando.elegidas .app .menos { display: block; }
+    .editando.elegidas .app .icono { animation: tiembla .28s infinite alternate ease-in-out; }
+    .editando .app:nth-child(2n) .icono { animation-direction: alternate-reverse; }
+    @keyframes tiembla { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+    .app.mas .icono { background: transparent; border: 2px dashed var(--borde); box-shadow: none; color: var(--tenue); font-size: 26px; }
+    .app.mas { display: none; }
+    .editando.elegidas .app.mas { display: flex; }
+
+    .selector { position: absolute; inset: 0; background: color-mix(in srgb, var(--fondo) 94%, transparent); backdrop-filter: blur(6px); display: flex; flex-direction: column; padding: 14px 10px 8px; gap: 6px; z-index: 5; }
+    .selector[hidden] { display: none; }
+    .selector .cuadricula { padding-top: 10px; }
+    .vacio-p { grid-column: 1 / -1; text-align: center; color: var(--tenue); margin: 18px 8px; }
+    .pie { color: var(--tenue); font-size: 11px; text-align: center; padding: 0 8px; }
+  </style>
+</head>
+<body class="todas">
+  <div class="barra-superior">
+    <span class="encabezado" id="titulo">Aplicaciones</span>
+    <div class="modo" id="modo"><button data-todas="1">Todo lo abierto</button><button data-todas="0">Las que yo elija</button></div>
+    <button id="editar" title="Editar">✎</button>
+  </div>
+  <div class="cuadricula" id="cuadricula"></div>
+  <div class="pie" id="pie" hidden></div>
+
+  <div class="selector" id="selector" hidden>
+    <div class="barra-superior"><span class="encabezado">Agregar de lo que está abierto</span><button class="boton chico" id="cerrar-selector">Listo</button></div>
+    <div class="cuadricula" id="disponibles"></div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const iconos = {};          // programa → data URL (la app manda cada ícono una sola vez)
+    let datos = { todas: true, items: [], disponibles: [] };
+    let editando = false;
+    $('titulo').textContent = Escritorio.opcion('titulo', 'Aplicaciones');
+
+    const clave = p => (p || '').toLowerCase();
+
+    function icono(app) {
+      const caja = document.createElement('div');
+      caja.className = 'icono';
+      const src = iconos[clave(app.programa)];
+      if (src) { const i = document.createElement('img'); i.src = src; i.alt = ''; i.draggable = false; caja.append(i); }
+      else { const b = document.createElement('b'); b.textContent = (app.nombre || '?').charAt(0).toUpperCase(); caja.append(b); }
+      return caja;
+    }
+
+    function ficha(app, alPulsar) {
+      const b = document.createElement('div');
+      b.className = 'app' + (app.abierta ? ' abierta' : ' cerrada') + (app.activa ? ' activa' : '');
+      b.title = app.abierta ? `${app.nombre} — clic para traerla al frente` : `${app.nombre} — clic para abrirla`;
+      b.append(icono(app));
+      if (app.ventanas > 1) { const c = document.createElement('span'); c.className = 'cuenta'; c.textContent = app.ventanas; b.append(c); }
+      const n = document.createElement('span'); n.className = 'nombre'; n.textContent = app.nombre; b.append(n);
+      const p = document.createElement('span'); p.className = 'punto'; b.append(p);
+      b.addEventListener('click', alPulsar);
+      return b;
+    }
+
+    function pintar() {
+      document.body.classList.toggle('editando', editando);
+      document.body.classList.toggle('elegidas', !datos.todas);
+      document.querySelectorAll('#modo button').forEach(b => b.classList.toggle('on', (b.dataset.todas === '1') === datos.todas));
+      const cuadricula = $('cuadricula');
+      const nodos = datos.items.map(app => {
+        const f = ficha(app, () => { if (!editando) Escritorio.enviar({ carpeta: { accion: 'abrir', programa: app.programa } }); });
+        const menos = document.createElement('span'); menos.className = 'menos'; menos.textContent = '—'; menos.title = 'Quitar de la carpeta';
+        menos.addEventListener('click', e => { e.stopPropagation(); Escritorio.enviar({ carpeta: { accion: 'quitar', programa: app.programa } }); });
+        f.append(menos);
+        if (editando && !datos.todas) f.title = `${app.nombre}`;
+        return f;
+      });
+      if (!datos.todas) {
+        const mas = document.createElement('div'); mas.className = 'app mas'; mas.title = 'Agregar una aplicación abierta';
+        mas.innerHTML = '<div class="icono">+</div><span class="nombre">Agregar</span><span class="punto"></span>';
+        mas.addEventListener('click', abrirSelector);
+        nodos.push(mas);
+      }
+      if (nodos.length === 0) {
+        const v = document.createElement('p'); v.className = 'vacio-p';
+        v.textContent = datos.todas ? 'No hay aplicaciones abiertas.' : 'Carpeta vacía. Pulse ✎ y luego + para agregar las que quiera.';
+        nodos.push(v);
+      }
+      cuadricula.replaceChildren(...nodos);
+      if (!$('selector').hidden) pintarSelector();
+      const pie = $('pie');
+      pie.hidden = !(editando && datos.todas);
+      pie.textContent = 'Cambie a «Las que yo elija» para dejar solo las aplicaciones que quiera.';
+    }
+
+    function pintarSelector() {
+      const lista = datos.disponibles.map(app => ficha({ ...app, ventanas: 0 }, () => Escritorio.enviar({ carpeta: { accion: 'fijar', programa: app.programa } })));
+      if (lista.length === 0) { const v = document.createElement('p'); v.className = 'vacio-p'; v.textContent = 'No hay más aplicaciones abiertas para agregar. Ábrala y vuelva aquí.'; lista.push(v); }
+      $('disponibles').replaceChildren(...lista);
+    }
+    function abrirSelector() { $('selector').hidden = false; pintarSelector(); }
+
+    $('editar').addEventListener('click', () => { editando = !editando; if (!editando) $('selector').hidden = true; pintar(); });
+    $('cerrar-selector').addEventListener('click', () => { $('selector').hidden = true; });
+    document.querySelectorAll('#modo button').forEach(b => b.addEventListener('click', () => Escritorio.enviar({ carpeta: { accion: 'modo', todas: b.dataset.todas === '1' } })));
+    addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('selector').hidden) $('selector').hidden = true; else if (editando) { editando = false; pintar(); } } });
+
+    Escritorio.al('carpeta', d => {
+      for (const app of [...d.items, ...d.disponibles]) if (app.icono) iconos[clave(app.programa)] = app.icono;
+      datos = d;
+      pintar();
+    });
+    Escritorio.pedir('carpeta');
+  </script>
+</body>
+</html>

@@ -186,13 +186,13 @@
         s.append(t);
       }
       s.append(el('h3', {}, 'Agregar'));
-      const faltan = datos.incluidos.filter(i => !Object.values(config.widgets).some(w => w.integrado === i.integrado));
+      const faltan = datos.incluidos.filter(i => i.integrado === 'carpeta' || !Object.values(config.widgets).some(w => w.integrado === i.integrado));
       const selIncluido = selector(faltan.map(i => ({ valor: i.id, texto: i.titulo || i.id })), faltan[0] ? faltan[0].id : null, () => {});
       const archivo = texto('', () => {}, 'medio', { placeholder: 'notas/index.html' });
       const url = texto('', () => {}, 'medio', { placeholder: 'http://localhost:1234' });
       s.append(el('div', { class: 'tarjeta' }, el('div', { class: 'fila' },
         campo('Widget incluido', selIncluido),
-        el('button', { class: 'boton', disabled: faltan.length === 0, onclick: () => { const i = faltan.find(f => f.id === selIncluido.value); if (i) agregarWidget(i.id, { ...i.plantilla }); } }, '+ Agregar'),
+        el('button', { class: 'boton', disabled: faltan.length === 0, onclick: () => { const i = faltan.find(f => f.id === selIncluido.value); if (i) agregarWidget(i.id, { ...i.plantilla, activo: true }); } }, '+ Agregar'),
         campo('Widget propio (archivo dentro de la carpeta de widgets)', archivo),
         el('button', { class: 'boton', onclick: () => { const v = archivo.value.trim(); if (v) agregarWidget(v.split('/')[0].replace(/\W+/g, '-') || 'widget', { titulo: v.split('/')[0], archivo: v, ancho: 320, alto: 240, lado: 'centro' }); } }, '+ Agregar'),
         campo('Dirección web', url),

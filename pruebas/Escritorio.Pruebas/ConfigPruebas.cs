@@ -10,8 +10,9 @@ public class ConfigPruebas
     public void LaConfiguracionPorDefectoTraeLosWidgetsIncluidos()
     {
         var config = Config.PorDefecto();
-        Assert.Equal(["gran-sabio", "reloj", "baterias", "reproductor", "rendimiento", "notas"], config.Widgets.Keys);
+        Assert.Equal(["gran-sabio", "reloj", "baterias", "reproductor", "rendimiento", "notas", "carpeta"], config.Widgets.Keys);
         Assert.False(config.Widgets["notas"].Activo);   // disponible, pero apagado hasta que se quiera
+        Assert.False(config.Widgets["carpeta"].Activo);   // disponible, pero apagado hasta que se quiera
         Assert.Equal(Config.FormatoActual, config.Formato);
         Assert.Equal("oscuro", config.Tema);
         Assert.True(config.Actualizaciones.Automatico);
@@ -29,10 +30,10 @@ public class ConfigPruebas
         const string texto = """{ "widgets": { "reloj": { "integrado": "reloj" }, "mio": { "archivo": "mio/index.html" } } }""";
         var config = JsonSerializer.Deserialize<Config>(texto, Json.Opciones)!;
         Assert.Equal(0, config.Formato);
-        Assert.Equal(["baterias", "reproductor", "rendimiento", "notas"], config.IncluidosQueFaltan().Select(f => f.Id));
+        Assert.Equal(["baterias", "reproductor", "rendimiento", "notas", "carpeta"], config.IncluidosQueFaltan().Select(f => f.Id));
 
         Assert.True(config.Completar());
-        Assert.Equal(["reloj", "mio", "baterias", "reproductor", "rendimiento", "notas"], config.Widgets.Keys);
+        Assert.Equal(["reloj", "mio", "baterias", "reproductor", "rendimiento", "notas", "carpeta"], config.Widgets.Keys);
         Assert.Equal(Config.FormatoActual, config.Formato);
         Assert.Empty(config.IncluidosQueFaltan());
 

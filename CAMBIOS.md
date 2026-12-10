@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.0
+
+- Widget nuevo «Aplicaciones» (carpeta, como las del celular): una cuadrícula de íconos con las aplicaciones que están abiertas ahora (Discord, Chrome, Brave, música, video…). Un clic trae la ventana al frente; con varias ventanas, el siguiente clic pasa a la otra, y un número en el ícono dice cuántas hay.
+- Dos modos (botón ✎): «Todo lo abierto», que sigue lo que abre y cierra, o «Las que yo elija», con las aplicaciones que usted deje en la carpeta (botón «+» con lo que está abierto, «—» para quitar). Las elegidas que están cerradas se ven atenuadas y se abren con un clic.
+- Puede haber varias carpetas (por ejemplo, «Trabajo» y «Juegos»): Bandeja → Widgets → Agregar widget incluido. Lo elegido se guarda en `estado.json`. El título se cambia con `"opciones": { "titulo": "Trabajo" }`.
+- No muestra las aplicaciones de la Tienda que viven dentro de ApplicationFrameHost (Calculadora, Configuración…).
+
 ## 0.7.4
 
 - Reproductor: lo que suena en un navegador (YouTube en Brave, por ejemplo) mostraba el logo del navegador en lugar de la carátula. Ahora la app busca la carátula del álbum en iTunes con el título y el artista (sin lo que agregan los videos, como «(Official Video)»), solo acepta la que coincide con la canción y la guarda mientras la pista siga igual. Si no la encuentra, se queda con la miniatura del navegador, salvo que sea un logo con esquinas transparentes: entonces no muestra imagen.
