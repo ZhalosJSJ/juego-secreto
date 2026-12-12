@@ -115,6 +115,71 @@
     [data-diseno="neon"] .eq i:nth-child(2) { animation-delay: -.2s; } [data-diseno="neon"] .eq i:nth-child(3) { animation-delay: -.45s; }
     [data-diseno="neon"] .eq i:nth-child(4) { animation-delay: -.1s; } [data-diseno="neon"] .eq i:nth-child(5) { animation-delay: -.35s; }
     @keyframes saltar { from { height: 3px; } to { height: 18px; } }
+    [data-diseno="neon"] .eq i:nth-child(n+6) { display: none; }
+
+    /* ——— Diseño: casete (etiqueta de papel y dos carretes que giran) ——— */
+    [data-diseno="casete"] { --fondo: #1d1a16; --tinta: #f3e6c8; --tenue: #b5a27f; --pista: #3a332a; --acento: #e8a33d; --sobre-acento: #1d1a16; --fuente: "Cascadia Mono", Consolas, "Courier New", monospace; }
+    [data-diseno="casete"] .reproductor {
+      margin: 6px; padding: 10px 12px; gap: 6px; border: 2px solid #4a4033; border-radius: 12px; align-content: center;
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: "info" "cinta" "linea" "controles";
+      background: repeating-linear-gradient(0deg, transparent 0 6px, rgba(255, 255, 255, .02) 6px 7px);
+    }
+    [data-diseno="casete"] .arte { display: none; }
+    [data-diseno="casete"] .info { background: var(--tinta); color: #2a2218; border-radius: 4px; padding: 4px 8px; box-shadow: inset 0 -3px 0 #e2cfa4; }
+    [data-diseno="casete"] .fuente, [data-diseno="casete"] .artista, [data-diseno="casete"] .album { color: #6b5a40; }
+    [data-diseno="casete"] .titulo { font-size: 14px; }
+    [data-diseno="casete"] .eq { display: flex; grid-area: cinta; justify-content: space-between; align-items: center; padding: 0 22%; height: 30px; }
+    [data-diseno="casete"] .eq i { width: 26px; height: 26px; border-radius: 50%; border: 3px dotted var(--acento); background: radial-gradient(circle, var(--fondo) 0 28%, #5a4d3c 30% 100%); }
+    [data-diseno="casete"] .eq i:nth-child(n+3) { display: none; }
+    [data-diseno="casete"][data-estado="reproduciendo"] .eq i { animation: girar 2.2s linear infinite; }
+    [data-diseno="casete"] .controles button, [data-diseno="casete"] #alternar { border-radius: 4px; }
+
+    /* ——— Diseño: cristal (la carátula difuminada detrás de una tarjeta de vidrio) ——— */
+    [data-diseno="cristal"] { --fondo: #0d0f1a; --tinta: #fff; --tenue: rgba(255, 255, 255, .72); --pista: rgba(255, 255, 255, .2); --acento: #fff; --sobre-acento: #111; }
+    [data-diseno="cristal"] .fondo { inset: -20%; filter: blur(36px) saturate(1.7); }
+    [data-diseno="cristal"] .fondo.con-arte { opacity: .65; }
+    [data-diseno="cristal"] .reproductor { margin: 8px; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 8px 24px rgba(0, 0, 0, .25); }
+    [data-diseno="cristal"] .arte { border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+    [data-diseno="cristal"] #alternar { box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+
+    /* ——— Diseño: columna (carátula grande arriba; pensado para widgets altos) ——— */
+    [data-diseno="columna"] .reproductor {
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto;
+      grid-template-areas: "arte" "info" "linea" "controles"; justify-items: center; text-align: center;
+    }
+    [data-diseno="columna"] .arte { width: auto; height: 100%; max-height: 260px; min-height: 40px; aspect-ratio: 1; align-self: stretch; border-radius: 14px; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+    [data-diseno="columna"] .info { align-items: center; width: 100%; }
+    [data-diseno="columna"] .titulo { max-width: 100%; }
+    [data-diseno="columna"] .linea { justify-self: stretch; }
+
+    /* ——— Diseño: terminal (consola verde con líneas de barrido) ——— */
+    [data-diseno="terminal"] { --fondo: #020a04; --tinta: #7dff9b; --tenue: #3fa85a; --pista: #0c2412; --acento: #7dff9b; --sobre-acento: #020a04; --radio: 0; --fuente: "Cascadia Mono", Consolas, "Courier New", monospace; text-shadow: 0 0 6px rgba(125, 255, 155, .45); }
+    [data-diseno="terminal"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px); }
+    [data-diseno="terminal"] .fondo { display: none; }
+    [data-diseno="terminal"] .arte { border: 1px solid var(--tenue); }
+    [data-diseno="terminal"] .arte img { filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(.85) contrast(1.2); }
+    [data-diseno="terminal"] .titulo { font-size: 15px; }
+    [data-diseno="terminal"] .titulo::before { content: "> "; }
+    [data-diseno="terminal"] .artista::after { content: "█"; margin-left: 4px; animation: parpadeo 1s steps(1) infinite; }
+    @keyframes parpadeo { 50% { opacity: 0; } }
+    [data-diseno="terminal"] .barra { height: 8px; border: 1px solid var(--tenue); border-radius: 0; background: transparent; }
+    [data-diseno="terminal"] .barra i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--acento) 0 5px, transparent 5px 7px); }
+    [data-diseno="terminal"] .controles button { border-radius: 0; }
+    [data-diseno="terminal"] #alternar { background: transparent; color: var(--acento); border: 1px solid var(--acento); }
+    [data-diseno="terminal"] #alternar:not(:disabled):hover { background: var(--acento); color: var(--sobre-acento); filter: none; }
+
+    /* ——— Diseño: ondas (barras de ecualizador detrás de todo) ——— */
+    [data-diseno="ondas"] { --fondo: #0a0614; --tinta: #f1e9ff; --tenue: #a593c7; --pista: #21173a; --acento: #b388ff; --sobre-acento: #120a24; }
+    [data-diseno="ondas"] .reproductor { z-index: 0; }
+    [data-diseno="ondas"] .eq { display: flex; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 60%; gap: 3px; align-items: flex-end; padding: 0 6px; opacity: .35; pointer-events: none; }
+    [data-diseno="ondas"] .eq i { flex: 1; height: 8%; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #ff7ad9, var(--acento)); }
+    [data-diseno="ondas"][data-estado="reproduciendo"] .eq i { animation: onda 1.1s ease-in-out infinite alternate; }
+    [data-diseno="ondas"] .eq i:nth-child(3n) { animation-duration: .8s; }
+    [data-diseno="ondas"] .eq i:nth-child(3n+1) { animation-delay: -.4s; }
+    [data-diseno="ondas"] .eq i:nth-child(4n+2) { animation-delay: -.7s; animation-duration: 1.3s; }
+    [data-diseno="ondas"] .eq i:nth-child(5n) { animation-delay: -.2s; animation-duration: .95s; }
+    @keyframes onda { 0% { height: 10%; } 50% { height: 75%; } 100% { height: 30%; } }
+    [data-diseno="ondas"] #alternar { box-shadow: 0 0 16px rgba(179, 136, 255, .5); }
 
     /* ——— Mezclador ——— */
     .mezclador { position: absolute; inset: 0; background: color-mix(in srgb, var(--fondo) 94%, black); display: flex; flex-direction: column; padding: 10px 12px; gap: 6px; }
@@ -164,7 +229,7 @@
       </button>
       <button id="siguiente" title="Siguiente" disabled><svg viewBox="0 0 24 24" width="20" height="20"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
     </div>
-    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="extras">
       <button id="b-volumen" title="Volúmenes de las aplicaciones"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
       <button id="b-diseno" title="Cambiar diseño"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18V4a8 8 0 0 1 0 16z"/></svg></button>
@@ -180,7 +245,10 @@
     const puente = window.chrome && window.chrome.webview;
     const enviar = mensaje => { if (puente) puente.postMessage(mensaje); };
     const $ = id => document.getElementById(id);
-    const DISENOS = ['tarjeta', 'vinilo', 'minimo', 'portada', 'neon'];
+    const DISENOS = ['tarjeta', 'vinilo', 'minimo', 'portada', 'neon', 'casete', 'cristal', 'columna', 'terminal', 'ondas'];
+    // El botón pasa por los diseños que el usuario no ocultó en la configuración («opciones»: ocultos).
+    const OCULTOS = (Escritorio.opcion('ocultos', '') || '').split(',').map(x => x.trim());
+    const VISIBLES = DISENOS.some(d => !OCULTOS.includes(d)) ? DISENOS.filter(d => !OCULTOS.includes(d)) : DISENOS;
 
     // ——— Diseño: el de «opciones» en config.json manda cuando cambia; si no, el último elegido con el botón.
     (function elegirDiseno() {
@@ -190,7 +258,9 @@
         localStorage.setItem('disenoConfig', pedido);
         diseno = pedido;
       }
-      aplicarDiseno(DISENOS.includes(diseno) ? diseno : 'tarjeta');
+      // Si el último elegido con el botón quedó oculto, pasa al primero que se vea.
+      if (OCULTOS.includes(diseno) && diseno !== pedido) diseno = VISIBLES[0];
+      aplicarDiseno(DISENOS.includes(diseno) ? diseno : VISIBLES[0]);
     })();
     function aplicarDiseno(diseno) {
       document.body.dataset.diseno = diseno;
@@ -198,7 +268,17 @@
       $('b-diseno').title = `Diseño: ${diseno} (clic para cambiar)`;
       ajustarTitulo();
     }
-    $('b-diseno').addEventListener('click', () => aplicarDiseno(DISENOS[(DISENOS.indexOf(document.body.dataset.diseno) + 1) % DISENOS.length]));
+    $('b-diseno').addEventListener('click', () => {
+      const i = VISIBLES.indexOf(document.body.dataset.diseno);
+      aplicarDiseno(VISIBLES[(i + 1) % VISIBLES.length]);
+    });
+    // Vista previa: el diseño elegido en la configuración se aplica en vivo (si cambió allí).
+    Escritorio.al('apariencia', d => {
+      if (d.diseno && DISENOS.includes(d.diseno) && localStorage.getItem('disenoConfig') !== d.diseno) {
+        localStorage.setItem('disenoConfig', d.diseno);
+        aplicarDiseno(d.diseno);
+      }
+    });
 
     // ——— Estado del reproductor
     let linea = { posicion: 0, duracion: 0, actualizado: 0, reproduciendo: false };

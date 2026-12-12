@@ -34,6 +34,10 @@ public sealed class Config
     [JsonPropertyName("tema")]
     public string Tema { get; set; } = "oscuro";
 
+    /// <summary>Efecto de las ventanas de los widgets incluidos: «ninguno», «acrilico» (vidrio esmerilado) o «desenfoque».</summary>
+    [JsonPropertyName("efecto")]
+    public string Efecto { get; set; } = "ninguno";
+
     [JsonPropertyName("actualizaciones")]
     public AjustesActualizaciones Actualizaciones { get; set; } = new();
 
@@ -252,6 +256,12 @@ public sealed class AjustesWidget
     /// <summary>Sin marco, fuera de la barra de tareas y detrás de las demás ventanas.</summary>
     [JsonPropertyName("fijo")] public bool Fijo { get; set; } = true;
     [JsonPropertyName("fondo")] public string Fondo { get; set; } = "#0b1220";
+
+    /// <summary>Opacidad del fondo (0.2 a 1; el contenido queda nítido). Solo en los widgets incluidos.</summary>
+    [JsonPropertyName("opacidad")] public double Opacidad { get; set; } = 1;
+
+    /// <summary>Tamaño del contenido en porcentaje (50 a 200): agranda o achica el texto y lo demás.</summary>
+    [JsonPropertyName("zoom")] public int Zoom { get; set; } = 100;
 
     [JsonIgnore] public string Nombre => string.IsNullOrWhiteSpace(Titulo) ? "widget" : Titulo!;
 }

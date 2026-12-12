@@ -116,6 +116,64 @@ internal static class Win32
     public static bool Oculta(IntPtr hwnd) =>
         DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int oculta, sizeof(int)) == 0 && oculta != 0;
 
+    // --- Vidrio: lo que hay detrás de la ventana se ve (desenfocado o no) donde la ventana no pinta ---
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MARGINS
+    {
+        public int Izquierda, Derecha, Arriba, Abajo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ACCENT_POLICY
+    {
+        public int Estado, Banderas, Color, Animacion;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WINDOWCOMPOSITIONATTRIBDATA
+    {
+        public int Atributo;
+        public IntPtr Datos;
+        public int Tamano;
+    }
+
+    [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margenes);
+    [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WINDOWCOMPOSITIONATTRIBDATA datos);
+
+    /// <summary>
+    /// «acrilico», «desenfoque», «transparente» o null (opaca). Es la API que usan las barras de tareas
+    /// alternativas: a diferencia de Mica, no vuelve a un color liso cuando la ventana no está activa
+    /// (y los widgets casi nunca lo están). <paramref name="tinte"/> se usa en el acrílico.
+    /// </summary>
+    public static bool PonerVidrio(IntPtr hwnd, string? tipo, Color tinte)
+    {
+        int estado = tipo switch
+        {
+            "acrilico" => 4,      // ACCENT_ENABLE_ACRYLICBLURBEHIND
+            "desenfoque" => 3,    // ACCENT_ENABLE_BLURBEHIND
+            "transparente" => 2,  // ACCENT_ENABLE_TRANSPARENTGRADIENT
+            _ => 0,               // ACCENT_DISABLED
+        };
+        var margenes = estado == 0 ? new MARGINS() : new MARGINS { Izquierda = -1, Derecha = -1, Arriba = -1, Abajo = -1 };
+        DwmExtendFrameIntoClientArea(hwnd, ref margenes);
+        // Color en AABBGGRR: un tinte leve del fondo del widget (la página pone el resto).
+        int alfa = estado == 4 ? 0x30 : 0;
+        var politica = new ACCENT_POLICY { Estado = estado, Banderas = estado == 0 ? 0 : 2, Color = (alfa << 24) | (tinte.B << 16) | (tinte.G << 8) | tinte.R };
+        int tamano = Marshal.SizeOf<ACCENT_POLICY>();
+        var memoria = Marshal.AllocHGlobal(tamano);
+        try
+        {
+            Marshal.StructureToPtr(politica, memoria, false);
+            var datos = new WINDOWCOMPOSITIONATTRIBDATA { Atributo = 19 /* WCA_ACCENT_POLICY */, Datos = memoria, Tamano = tamano };
+            return SetWindowCompositionAttribute(hwnd, ref datos);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memoria);
+        }
+    }
+
     public static void RedondearEsquinas(IntPtr hwnd)
     {
         int preferencia = DWMWCP_ROUND;

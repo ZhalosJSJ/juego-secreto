@@ -64,6 +64,19 @@ body {
   user-select: none;
   overflow: hidden;
 }
+/* ——— Vidrio: con efecto o con opacidad baja, el fondo deja ver lo que hay detrás (lo pone comun/puente.js) ——— */
+:root[data-vidrio] body { background: color-mix(in srgb, var(--fondo) calc(var(--opacidad, 1) * 100%), transparent); }
+
+/* ——— Animaciones: aparecer al abrirse o al volver a mostrarse, desvanecerse al esconderse ——— */
+/* Solo opacidad: mover o escalar la página entera obliga a redibujarla y se nota como tirones. */
+@keyframes escritorio-entrar { from { opacity: 0; } }
+body { animation: escritorio-entrar .2s ease-out backwards; }
+html.saliendo body { animation: none; opacity: 0; transition: opacity .11s ease-in; }
+@media (prefers-reduced-motion: reduce) {
+  body { animation: none; }
+  html.saliendo body { transition: none; }
+}
+
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { opacity: .35; cursor: default; }
 svg { display: block; fill: currentColor; }

@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.9.0
+
+- Efecto de vidrio en los widgets incluidos: «Acrílico» (vidrio esmerilado) o «Desenfoque», en Configuración → General. Se mantiene aunque el widget no esté activo, a diferencia de Mica.
+- Opacidad del fondo y tamaño del contenido por widget, en Configuración → Widgets. La opacidad deja el texto nítido y también funciona sin efecto. El tamaño vale para todos los widgets, también el Gran Sabio.
+- Reproductor: cinco diseños nuevos, para un total de diez. «Casete» tiene etiqueta de papel y carretes que giran; «cristal» pone la carátula difuminada detrás de una tarjeta de vidrio; «columna» tiene la carátula grande arriba, para widgets altos; «terminal» es una consola verde con líneas de barrido; «ondas» tiene un ecualizador detrás de todo.
+- Widgets escondidos: la suspensión del navegador fallaba en la 0.8.2 y dejaba «disposed» en el registro. Ahora bajar la memoria y suspender son pasos independientes, y si algo falla queda el detalle exacto en el registro.
+- En Configuración → Widgets → «Diseño» hay diseños para casi todos los widgets incluidos, y cambian en vivo:
+  - **Reloj:** clásico, digital, analógico y en palabras («Son las cinco y cuarto»).
+  - **Baterías:** lista, anillos y compacto.
+  - **Rendimiento:** barras, anillos, gráfica de los últimos 60 segundos y compacto.
+  - **Notas:** simple, nota adhesiva y cuaderno.
+  - **Carpeta:** cuadrícula, lista y dock.
+- Reproductor: en su tarjeta de la configuración se eligen los diseños por los que pasa su botón; los demás quedan ocultos.
+- Animaciones: los widgets aparecen con un fundido al abrirse o volver a mostrarse, y se desvanecen al ocultarlos con triple clic o al cambiar de escritorio. Son solo de opacidad y cortas, para que no se noten tirones.
+- Mientras se arrastra un widget con acrílico se usa el desenfoque simple, porque el acrílico va a tirones al moverse.
+- Vista previa en vivo: el tema, el efecto, la opacidad y el tamaño se ven al instante en los widgets mientras se editan. Si se cierra la configuración sin guardar, vuelven a como estaban.
+
 ## 0.8.2
 
 - Widgets escondidos (triple clic o «Ocultar widgets»): su navegador se suspende y baja su memoria, y se detienen las baterías, el rendimiento y la carpeta de aplicaciones mientras no se vean. Al volver a mostrarlos se reanudan con los datos de ese momento. El reproductor sigue si hay atajos de música.

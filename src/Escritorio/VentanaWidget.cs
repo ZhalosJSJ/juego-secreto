@@ -29,8 +29,15 @@ internal sealed class VentanaWidget : Form
     readonly Color colorAsa;
     readonly Color colorAsaEncima;
     readonly Rect inicial;
+    readonly Color fondo;
+    // Apariencia actual (cambia en vivo con la vista previa de la configuración).
+    string tema;
+    string efecto;
+    double opacidad;
+    int zoom;
     bool activa;
     bool conectando;
+    bool navegadorListo;
     bool escondida;   // la escondió el triple clic (o el atajo «ocultar»)
     bool suspendida;  // su navegador está suspendido: no recibe mensajes hasta reanudarse
     Uri? direccion;
@@ -38,13 +45,20 @@ internal sealed class VentanaWidget : Form
     public string Id { get; }
     public AjustesWidget Ajustes { get; }
 
+    /// <summary>Se está cerrando (con su animación): ya no cuenta como widget en pantalla.</summary>
+    public bool Cerrando { get; private set; }
+
     public VentanaWidget(Aplicacion app, string id, AjustesWidget ajustes, Rect rect, bool bloqueado)
     {
         this.app = app;
         Id = id;
         Ajustes = ajustes;
         fijo = ajustes.Fijo;
-        var fondo = LeerColor(ajustes.Fondo);
+        fondo = LeerColor(ajustes.Fondo);
+        tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? app.Config.Tema;
+        efecto = Apariencia.Efecto(app.Config.Efecto);
+        opacidad = Apariencia.Opacidad(ajustes.Opacidad);
+        zoom = Apariencia.Zoom(ajustes.Zoom);
         colorAsa = Mezclar(fondo, Color.White, 0.06);
         colorAsaEncima = Mezclar(fondo, Luz, 0.45);
 
@@ -59,7 +73,7 @@ internal sealed class VentanaWidget : Form
         MinimumSize = new Size(120, 60);
         BackColor = fondo;
 
-        web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = fondo, Visible = false };
+        web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Traslucida ? Color.Transparent : fondo, Visible = false };
 
         textoAviso = new Label
         {
@@ -122,6 +136,12 @@ internal sealed class VentanaWidget : Form
                 Marshal.StructureToPtr(posicion, m.LParam, false);
             }
         }
+        // El acrílico va a tirones mientras se arrastra la ventana: durante el arrastre se usa el desenfoque simple.
+        const int WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232;
+        if (m.Msg == WM_ENTERSIZEMOVE && Traslucida && efecto == "acrilico")
+            Win32.PonerVidrio(Handle, "desenfoque", fondo);
+        else if (m.Msg == WM_EXITSIZEMOVE && Traslucida && efecto == "acrilico")
+            AplicarVidrio();
         base.WndProc(ref m);
     }
 
@@ -131,6 +151,74 @@ internal sealed class VentanaWidget : Form
         if (fijo)
             Win32.RedondearEsquinas(Handle);
         asa.Height = LogicalToDeviceUnits(AltoAsa);
+        if (Traslucida)
+            AplicarVidrio();
+    }
+
+    // --- Apariencia: vidrio (acrílico, desenfoque o transparencia), tema y tamaño del contenido ---
+
+    /// <summary>Solo los widgets incluidos saben pintar su fondo con transparencia (la configuración, no).</summary>
+    bool AceptaVidrio => !string.IsNullOrWhiteSpace(Ajustes.Integrado) && Ajustes.Integrado != "ajustes";
+
+    bool Traslucida => AceptaVidrio && Apariencia.Traslucida(efecto, opacidad);
+
+    /// <summary>Cuánto tapa el fondo de la página; 1 = opaca.</summary>
+    double FondoDePagina => AceptaVidrio ? Apariencia.FondoDePagina(efecto, opacidad) : 1;
+
+    void AplicarVidrio()
+    {
+        bool traslucida = Traslucida;
+        // Donde la ventana pinta negro (alfa 0) se ve lo de atrás; la página pone encima su color con transparencia.
+        BackColor = traslucida ? Color.Black : fondo;
+        web.DefaultBackgroundColor = traslucida ? Color.Transparent : fondo;
+        if (!IsHandleCreated)
+            return;
+        var tipo = !traslucida ? null : efecto == "ninguno" ? "transparente" : efecto;
+        try
+        {
+            if (!Win32.PonerVidrio(Handle, tipo, fondo) && tipo is not null)
+                Registro.Info($"Windows no aplicó el efecto «{tipo}» al widget «{Id}»");
+        }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException)
+        {
+            Registro.Info($"Sin efecto de vidrio en este Windows: {error.Message}");
+        }
+    }
+
+    /// <summary>Cambia la apariencia en vivo (vista previa de la configuración, o al deshacerla).</summary>
+    public void CambiarApariencia(string tema, string efecto, double opacidad, int zoom, string? diseno)
+    {
+        if (IsDisposed)
+            return;
+        this.tema = tema;
+        this.efecto = Apariencia.Efecto(efecto);
+        this.opacidad = Apariencia.Opacidad(opacidad);
+        this.zoom = Apariencia.Zoom(zoom);
+        AplicarVidrio();
+        if (web.CoreWebView2 is not null)
+            web.ZoomFactor = this.zoom / 100.0;
+        Enviar(JsonSerializer.Serialize(new { tipo = "apariencia", tema = this.tema, opacidad = FondoDePagina, diseno = Apariencia.Diseno(Ajustes.Integrado, diseno) }));
+    }
+
+    /// <summary>La página se desvanece (los widgets incluidos) antes de esconderse o cerrarse.</summary>
+    public void AnimarSalida() => Enviar("""{"tipo":"salir"}""");
+
+    /// <summary>La página vuelve a aparecer con su animación (por si se volvió a mostrar a mitad de la salida).</summary>
+    public void AnimarEntrada() => Enviar("""{"tipo":"entrar"}""");
+
+    /// <summary>Se desvanece y se cierra (al cambiar de escritorio o quitar el widget).</summary>
+    public async void CerrarConAnimacion()
+    {
+        if (Cerrando || IsDisposed)
+            return;
+        Cerrando = true;
+        if (Visible && direccion?.Host == Rutas.HostIntegrados)
+        {
+            AnimarSalida();
+            await Task.Delay(Aplicacion.DuracionSalida);
+        }
+        if (!IsDisposed)
+            Close();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -169,7 +257,7 @@ internal sealed class VentanaWidget : Form
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        if (web.CoreWebView2 is null)
+        if (!navegadorListo || web.IsDisposed)
             return;
         if (!Visible)
         {
@@ -187,11 +275,30 @@ internal sealed class VentanaWidget : Form
 
     async void Suspender()
     {
-        if (IsDisposed || Visible || web.CoreWebView2 is not { } core)
+        if (IsDisposed || web.IsDisposed || Visible)
             return;
+        CoreWebView2? core;
+        try
+        {
+            core = web.CoreWebView2;
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+        if (core is null)
+            return;
+        // Dos pasos independientes: si Windows no deja bajar la memoria, igual se intenta suspender.
         try
         {
             core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+        }
+        catch (Exception error) when (error is InvalidOperationException or COMException)
+        {
+            RegistrarFallo("bajar la memoria de", error);
+        }
+        try
+        {
             bool listo = await core.TrySuspendAsync();
             if (IsDisposed)
                 return;
@@ -201,25 +308,40 @@ internal sealed class VentanaWidget : Form
         }
         catch (Exception error) when (error is InvalidOperationException or COMException)
         {
-            Registro.Info($"No se suspendió el widget «{Id}» escondido: {error.Message}");
+            RegistrarFallo("suspender", error);
         }
+    }
+
+    bool falloRegistrado;
+
+    /// <summary>Una sola vez por widget, con el detalle que dice qué falló (el mensaje de WebView2 engaña: habla de «disposed»).</summary>
+    void RegistrarFallo(string que, Exception error)
+    {
+        if (falloRegistrado)
+            return;
+        falloRegistrado = true;
+        var interno = error.InnerException;
+        Registro.Info($"No se pudo {que} el widget «{Id}» escondido: {error.GetType().Name} 0x{error.HResult:X8} {error.Message}"
+            + (interno is null ? "" : $" ← {interno.GetType().Name} 0x{interno.HResult:X8} {interno.Message}"));
     }
 
     void Reanudar()
     {
-        if (web.CoreWebView2 is not { } core)
+        suspendida = false;
+        if (web.IsDisposed)
             return;
         try
         {
-            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+            if (web.CoreWebView2 is not { } core)
+                return;
             if (core.IsSuspended)
                 core.Resume();
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
         }
         catch (Exception error) when (error is InvalidOperationException or COMException)
         {
-            Registro.Info($"No se reanudó el widget «{Id}»: {error.Message}");
+            RegistrarFallo("reanudar", error);
         }
-        suspendida = false;
     }
 
     /// <summary>Se dispara al soltar la ventana después de moverla o cambiarle el tamaño.</summary>
@@ -262,6 +384,8 @@ internal sealed class VentanaWidget : Form
             var core = web.CoreWebView2;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
+            web.ZoomFactor = zoom / 100.0;
+            navegadorListo = true;
             core.SetVirtualHostNameToFolderMapping(Rutas.HostIntegrados, Rutas.Integrados, CoreWebView2HostResourceAccessKind.Allow);
             core.SetVirtualHostNameToFolderMapping(Rutas.HostPropios, Rutas.WidgetsPropios, CoreWebView2HostResourceAccessKind.Allow);
             core.PermissionRequested += PermisoPedido;
@@ -316,12 +440,14 @@ internal sealed class VentanaWidget : Form
         }
     }
 
-    /// <summary>Las «opciones» del widget y el tema como parámetros de la dirección: ?tema=oscuro&amp;diseno=vinilo.</summary>
+    /// <summary>Las «opciones» del widget, el tema y la opacidad del fondo como parámetros: ?tema=oscuro&amp;diseno=vinilo.</summary>
     string Consulta()
     {
         var pares = new List<string>();
         if (Ajustes.Opciones is null || !Ajustes.Opciones.ContainsKey("tema"))
-            pares.Add($"tema={Uri.EscapeDataString(app.Config.Tema)}");
+            pares.Add($"tema={Uri.EscapeDataString(tema)}");
+        if (FondoDePagina < 1)
+            pares.Add($"opacidad={Apariencia.Numero(FondoDePagina)}");
         foreach (var (clave, valor) in Ajustes.Opciones ?? new())
             pares.Add($"{Uri.EscapeDataString(clave)}={Uri.EscapeDataString(valor ?? "")}");
         return "?" + string.Join('&', pares);

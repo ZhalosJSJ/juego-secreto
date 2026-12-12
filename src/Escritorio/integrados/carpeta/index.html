@@ -46,6 +46,29 @@
     .selector .cuadricula { padding-top: 10px; }
     .vacio-p { grid-column: 1 / -1; text-align: center; color: var(--tenue); margin: 18px 8px; }
     .pie { color: var(--tenue); font-size: 11px; text-align: center; padding: 0 8px; }
+
+    /* ——— Lista: una fila por aplicación ——— */
+    [data-diseno="lista"] #cuadricula { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    [data-diseno="lista"] #cuadricula .app { flex-direction: row; gap: 10px; padding: 4px 8px; border-radius: 8px; }
+    [data-diseno="lista"] #cuadricula .app:hover { background: var(--pista); }
+    [data-diseno="lista"] #cuadricula .app .icono { width: 30px; height: 30px; border-radius: 8px; flex: none; box-shadow: none; }
+    [data-diseno="lista"] #cuadricula .app .icono img { width: 24px; height: 24px; }
+    [data-diseno="lista"] #cuadricula .app .icono b { font-size: 15px; }
+    [data-diseno="lista"] #cuadricula .app:hover .icono { transform: none; }
+    [data-diseno="lista"] #cuadricula .app .nombre { flex: 1; text-align: left; font-size: 13px; -webkit-line-clamp: 1; }
+    [data-diseno="lista"] #cuadricula .app .cuenta { position: static; order: 3; }
+    [data-diseno="lista"] #cuadricula .app .punto { order: 4; margin: 0; }
+    [data-diseno="lista"] #cuadricula .app .menos { top: 50%; left: auto; right: 4px; transform: translateY(-50%); }
+
+    /* ——— Dock: una fila de íconos sobre una repisa; crecen al pasar el mouse ——— */
+    [data-diseno="dock"] { justify-content: flex-end; }
+    [data-diseno="dock"] #cuadricula { flex: none; display: flex; gap: 6px; align-items: flex-end; overflow-x: auto; overflow-y: visible; padding: 18px 10px 8px; margin: 0 4px;
+      border-radius: 16px; background: color-mix(in srgb, var(--panel) 75%, transparent); border: 1px solid var(--borde); }
+    [data-diseno="dock"] #cuadricula .app { flex: none; padding: 0; gap: 3px; }
+    [data-diseno="dock"] #cuadricula .app .nombre { display: none; }
+    [data-diseno="dock"] #cuadricula .app .icono { width: 46px; height: 46px; transform-origin: 50% 100%; transition: transform .15s ease-out; }
+    [data-diseno="dock"] #cuadricula .app:hover .icono { transform: scale(1.22) translateY(-4px); }
+    [data-diseno="dock"] #cuadricula .vacio-p { margin: 6px; }
   </style>
 </head>
 <body class="todas">
@@ -140,6 +163,7 @@
       datos = d;
       pintar();
     });
+    Escritorio.diseno(['cuadricula', 'lista', 'dock']);
     Escritorio.pedir('carpeta');
   </script>
 </body>

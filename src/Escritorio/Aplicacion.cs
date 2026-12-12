@@ -29,6 +29,7 @@ internal sealed class Aplicacion : ApplicationContext
     bool widgetsOcultos;
     // Arranque escalonado: los primeros segundos solo se abren los widgets livianos.
     bool arrancando = true;
+    int vueltaOcultar;
     readonly System.Windows.Forms.Timer escalonado = new() { Interval = 4000 };
     readonly System.Windows.Forms.Timer atenuador = new() { Interval = 80 };
     readonly Dictionary<int, Action> accionesDeAtajo = new();
@@ -345,14 +346,31 @@ internal sealed class Aplicacion : ApplicationContext
 
     // --- Ocultar los widgets: triple clic en el fondo del escritorio (o el atajo «ocultar») ---
 
+    /// <summary>Lo que tarda la página en desvanecerse antes de esconder o cerrar la ventana.</summary>
+    public const int DuracionSalida = 120;
+
     /// <summary>Esconde todos los widgets para que solo quede el fondo, o los vuelve a mostrar sin activarlos.</summary>
-    void AlternarOcultos()
+    async void AlternarOcultos()
     {
         widgetsOcultos = !widgetsOcultos;
+        int vuelta = ++vueltaOcultar;
         // Escondidos, lo que solo los alimenta a ellos se detiene; al volver se reanuda.
         ActualizarServicios();
-        foreach (var ventana in widgets.Where(v => !v.IsDisposed))
+        var ventanas = widgets.Where(v => !v.IsDisposed && !v.Cerrando).ToList();
+        if (widgetsOcultos)
+        {
+            foreach (var ventana in ventanas.Where(v => v.Visible))
+                ventana.AnimarSalida();
+            await Task.Delay(DuracionSalida);
+            if (vuelta != vueltaOcultar)
+                return;  // otro triple clic a mitad de la animación
+        }
+        foreach (var ventana in ventanas.Where(v => !v.IsDisposed))
+        {
             ventana.Visible = !widgetsOcultos;
+            if (!widgetsOcultos)
+                ventana.AnimarEntrada();
+        }
     }
 
     /// <summary>Un widget escondido volvió a verse: se le manda lo de ahora (lo que cambió mientras tanto no le llegó).</summary>
@@ -434,11 +452,11 @@ internal sealed class Aplicacion : ApplicationContext
         efectivos = distribucion.Widgets.ToDictionary(w => w.Id);
         foreach (var ventana in widgets.ToList())
             if (!distribucion.Rects.ContainsKey(ventana.Id))
-                ventana.Close();
+                ventana.CerrarConAnimacion();
         foreach (var widget in distribucion.Widgets)
         {
             var rect = distribucion.Rects[widget.Id];
-            var existente = widgets.FirstOrDefault(v => v.Id == widget.Id);
+            var existente = widgets.FirstOrDefault(v => v.Id == widget.Id && !v.Cerrando);
             if (existente is not null)
             {
                 existente.Colocar(rect);
@@ -467,7 +485,7 @@ internal sealed class Aplicacion : ApplicationContext
     /// </summary>
     void ActualizarServicios()
     {
-        bool hay(string integrado) => !widgetsOcultos && widgets.Any(w => w.Ajustes.Integrado == integrado);
+        bool hay(string integrado) => !widgetsOcultos && widgets.Any(w => !w.Cerrando && w.Ajustes.Integrado == integrado);
         baterias.Activar(hay("baterias"));
         bool atajosDeMusica = Config.Atajos.Keys.Any(k => k is "alternar" or "siguiente" or "anterior");
         _ = reproductor.Activar(atajosDeMusica || hay("reproductor"));
@@ -564,6 +582,8 @@ internal sealed class Aplicacion : ApplicationContext
         }
         if (mensaje.TryGetProperty("guardar", out var guardar) && guardar.ValueKind == JsonValueKind.Object)
             GuardarDesdeAjustes(ventana, guardar);
+        if (mensaje.TryGetProperty("vistaPrevia", out var vista) && vista.ValueKind == JsonValueKind.Object && ventana == ventanaAjustes)
+            VistaPrevia(vista);
         if (mensaje.TryGetProperty("inicioAutomatico", out var inicio) && inicio.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             if ((inicio.ValueKind == JsonValueKind.True) != Instalacion.InicioAutomatico)
@@ -668,7 +688,11 @@ internal sealed class Aplicacion : ApplicationContext
         var trabajo = new Rect(area.X, area.Y, area.Width, area.Height);
         var rect = Geometria.Posicionar(trabajo, Math.Min(800, area.Width - 40), Math.Min(640, area.Height - 40), "centro", 0);
         ventanaAjustes = new VentanaWidget(this, "ajustes", ajustes, rect, bloqueado: true);
-        ventanaAjustes.FormClosed += (_, _) => ventanaAjustes = null;
+        ventanaAjustes.FormClosed += (_, _) =>
+        {
+            ventanaAjustes = null;
+            AplicarApariencia(Config);  // si se cerró sin guardar, la vista previa se deshace
+        };
         ventanaAjustes.Show();
         ventanaAjustes.Activate();
     }
@@ -689,8 +713,9 @@ internal sealed class Aplicacion : ApplicationContext
             incluidos = Config.PorDefecto().Widgets.Where(w => w.Value.Integrado is not null).Select(w => new { id = w.Key, integrado = w.Value.Integrado, titulo = w.Value.Titulo, plantilla = w.Value }),
             escritorioActual = EscritorioActualId,
             lados = Geometria.Lados,
-            disenos = new[] { "tarjeta", "vinilo", "minimo", "portada", "neon" },
+            disenos = Apariencia.Disenos,
             acciones = Config.AccionesDeAtajo,
+            efectos = Apariencia.Efectos,
         }, Json.Opciones);
         ventana.Enviar(json);
     }
@@ -716,6 +741,33 @@ internal sealed class Aplicacion : ApplicationContext
         {
             Registro.Error("No se pudo guardar la configuración desde la ventana de ajustes", error);
             ventana.Enviar(JsonSerializer.Serialize(new { tipo = "guardado", ok = false, error = error.Message }));
+        }
+    }
+
+    /// <summary>
+    /// Vista previa: mientras se edita la configuración, los widgets en pantalla toman el tema, el efecto,
+    /// la opacidad y el tamaño de lo que se está editando, sin guardar nada.
+    /// </summary>
+    void VistaPrevia(JsonElement vista)
+    {
+        try
+        {
+            if (JsonSerializer.Deserialize<Config>(vista.GetRawText(), Json.Opciones) is { } borrador)
+                AplicarApariencia(borrador);
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException)
+        {
+            // A medio escribir puede no ser válida: se espera al próximo cambio.
+        }
+    }
+
+    void AplicarApariencia(Config config)
+    {
+        foreach (var ventana in widgets.Where(w => !w.IsDisposed && !w.Cerrando))
+        {
+            var ajustes = config.Widgets.GetValueOrDefault(ventana.Id) ?? ventana.Ajustes;
+            var tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? config.Tema;
+            ventana.CambiarApariencia(tema, config.Efecto, ajustes.Opacidad, ajustes.Zoom, ajustes.Opciones?.GetValueOrDefault("diseno"));
         }
     }
 

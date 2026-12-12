@@ -10,20 +10,79 @@
     .hora { font-family: var(--fuente-titulo); font-size: 46px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .hora small { font-size: .4em; font-weight: 500; color: var(--tenue); margin-left: 6px; letter-spacing: .04em; }
     .fecha { font-size: 14px; color: var(--tenue); }
-    .fecha[hidden] { display: none; }
+    .fecha[hidden], .analogico, .palabras { display: none; }
+
+    /* ——— Digital: dígitos de pantalla con brillo ——— */
+    [data-diseno="digital"] .hora { font-family: var(--fuente-mono); font-weight: 400; font-size: 44px; letter-spacing: .04em; color: var(--acento);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--acento) 60%, transparent); padding: 2px 14px; border-radius: 8px;
+      background: color-mix(in srgb, var(--acento) 7%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent); }
+    [data-diseno="digital"] .hora small { color: inherit; opacity: .7; }
+    [data-diseno="digital"] .fecha { font-family: var(--fuente-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; margin-top: 4px; }
+
+    /* ——— Analógico: esfera con agujas ——— */
+    [data-diseno="analogico"] { grid-template-columns: auto auto; align-items: center; gap: 14px; text-align: left; }
+    [data-diseno="analogico"] .hora { display: none; }
+    [data-diseno="analogico"] .analogico { display: block; width: min(86vh, 120px); height: min(86vh, 120px); }
+    [data-diseno="analogico"] .fecha { font-size: 15px; color: var(--tinta); max-width: 9em; }
+    .analogico .esfera { fill: var(--panel); stroke: var(--borde); stroke-width: 1.5; }
+    .analogico .marca { stroke: var(--tenue); stroke-width: 1.2; stroke-linecap: round; }
+    .analogico .marca.grande { stroke: var(--tinta); stroke-width: 2.4; }
+    .analogico .aguja { stroke: var(--tinta); stroke-linecap: round; }
+    .analogico #a-hora { stroke-width: 4; }
+    .analogico #a-minuto { stroke-width: 2.6; }
+    .analogico #a-segundo { stroke: var(--acento); stroke-width: 1.2; }
+    .analogico .centro { fill: var(--acento); }
+
+    /* ——— En palabras: «Son las cinco y cuarto» ——— */
+    [data-diseno="texto"] .hora { display: none; }
+    [data-diseno="texto"] .palabras { display: block; font-family: var(--fuente-titulo); font-size: 24px; line-height: 1.15; font-weight: 300; text-wrap: balance; }
+    [data-diseno="texto"] .palabras b { font-weight: 700; color: var(--acento); }
+    [data-diseno="texto"] .fecha { margin-top: 6px; }
   </style>
 </head>
 <body>
   <div class="hora" id="hora">--:--</div>
+  <svg class="analogico" viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="esfera" cx="50" cy="50" r="47"/>
+    <g id="marcas"></g>
+    <line class="aguja" id="a-hora" x1="50" y1="50" x2="50" y2="27"/>
+    <line class="aguja" id="a-minuto" x1="50" y1="50" x2="50" y2="14"/>
+    <line class="aguja" id="a-segundo" x1="50" y1="58" x2="50" y2="10"/>
+    <circle class="centro" cx="50" cy="50" r="3"/>
+  </svg>
+  <div class="palabras" id="palabras"></div>
   <div class="fecha" id="fecha"></div>
   <script>
-    // Opciones (config.json → "opciones"): formato 24|12, segundos si|no, fecha si|no.
+    // Opciones (config.json → "opciones"): diseno, formato 24|12, segundos si|no, fecha si|no.
     const formato12 = Escritorio.opcion('formato', '24') === '12';
     const conSegundos = Escritorio.opcion('segundos', 'no') === 'si';
     const conFecha = Escritorio.opcion('fecha', 'si') !== 'no';
     const fHora = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit', ...(conSegundos ? { second: '2-digit' } : {}), hour12: formato12 });
     const fFecha = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
     document.getElementById('fecha').hidden = !conFecha;
+    document.getElementById('a-segundo').style.display = conSegundos ? '' : 'none';
+
+    // Las 60 marcas de la esfera (las de cada hora, más gruesas).
+    const marcas = document.getElementById('marcas');
+    for (let i = 0; i < 60; i++) {
+      const grande = i % 5 === 0, a = i * Math.PI / 30, r1 = grande ? 38 : 41;
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      l.setAttribute('class', grande ? 'marca grande' : 'marca');
+      l.setAttribute('x1', 50 + Math.sin(a) * r1); l.setAttribute('y1', 50 - Math.cos(a) * r1);
+      l.setAttribute('x2', 50 + Math.sin(a) * 44); l.setAttribute('y2', 50 - Math.cos(a) * 44);
+      marcas.append(l);
+    }
+    const girar = (id, grados) => document.getElementById(id).setAttribute('transform', `rotate(${grados} 50 50)`);
+
+    const HORAS = ['doce', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once'];
+    const MINUTOS = ['en punto', 'y cinco', 'y diez', 'y cuarto', 'y veinte', 'y veinticinco', 'y media', 'menos veinticinco', 'menos veinte', 'menos cuarto', 'menos diez', 'menos cinco'];
+    // Redondeada a los cinco minutos más cercanos; de y media en adelante se nombra la hora siguiente.
+    function enPalabras(fecha) {
+      const total = Math.round((fecha.getHours() * 60 + fecha.getMinutes()) / 5);
+      const tramo = total % 12, hora = (Math.floor(total / 12) + (tramo > 6 ? 1 : 0)) % 12;
+      const nombre = HORAS[hora];
+      return `${hora === 1 ? 'Es la' : 'Son las'} <b>${nombre}</b> ${MINUTOS[tramo]}`;
+    }
 
     function actualizar() {
       const ahora = new Date();
@@ -33,9 +92,15 @@
       const caja = document.getElementById('hora');
       caja.textContent = formato12 && hora.startsWith('0') ? hora.slice(1) : hora;
       if (periodo) { const s = document.createElement('small'); s.textContent = periodo.value.replace(/\.\s?/g, '').toUpperCase(); caja.append(s); }
+      const h = ahora.getHours() % 12, m = ahora.getMinutes(), s = ahora.getSeconds();
+      girar('a-hora', h * 30 + m / 2);
+      girar('a-minuto', m * 6 + (conSegundos ? s / 10 : 0));
+      girar('a-segundo', s * 6);
+      document.getElementById('palabras').innerHTML = enPalabras(ahora);  // texto propio, sin datos de afuera
       if (conFecha) { const fecha = fFecha.format(ahora); document.getElementById('fecha').textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1); }
-      setTimeout(actualizar, (conSegundos ? 1000 : 60000 - ahora.getSeconds() * 1000) - ahora.getMilliseconds() + 5);
+      setTimeout(actualizar, (conSegundos ? 1000 : 60000 - s * 1000) - ahora.getMilliseconds() + 5);
     }
+    Escritorio.diseno(['clasico', 'digital', 'analogico', 'texto']);
     actualizar();
   </script>
 </body>

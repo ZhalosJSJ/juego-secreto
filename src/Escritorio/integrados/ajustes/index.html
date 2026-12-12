@@ -97,6 +97,10 @@
       s.value = valor === null || valor === undefined ? '' : String(valor);
       return s;
     }
+    function deslizador(etiqueta, valor, min, max, oninput) {
+      const titulo = el('span', {}, `${etiqueta}: ${valor} %`);
+      return el('label', { class: 'campo' }, titulo, el('input', { type: 'range', min, max, value: valor, oninput: e => { titulo.textContent = `${etiqueta}: ${e.target.value} %`; oninput(Number(e.target.value)); } }));
+    }
     const opcionesLados = () => datos.lados.map(l => ({ valor: l, texto: l }));
     const opcionesPantallas = () => datos.pantallas.map(p => ({ valor: p.valor, texto: p.texto })).concat([{ valor: 'secundaria', texto: 'Secundaria (la primera que no es principal)' }, { valor: 'principal', texto: 'Principal' }].filter(x => !datos.pantallas.some(p => p.valor === x.valor)));
     const medidaATexto = m => m === null || m === undefined ? '' : String(m);
@@ -120,12 +124,14 @@
         el('div', { class: 'fila' },
           campo('Pantalla de los widgets', selector(opcionesPantallas(), config.pantalla, v => config.pantalla = v ?? 'secundaria')),
           campo('Tema de los widgets', selector([{ valor: 'oscuro', texto: 'Oscuro' }, { valor: 'claro', texto: 'Claro' }, { valor: 'auto', texto: 'Como Windows' }], config.tema || 'oscuro', v => config.tema = v ?? 'oscuro')),
+          campo('Efecto de las ventanas', selector([{ valor: 'ninguno', texto: 'Ninguno (opacas)' }, { valor: 'acrilico', texto: 'Acrílico (vidrio esmerilado)' }, { valor: 'desenfoque', texto: 'Desenfoque' }], config.efecto || 'ninguno', v => config.efecto = v ?? 'ninguno')),
           marca('Iniciar con Windows', datos.inicioAutomatico, v => { datos.inicioAutomatico = v; enviar({ inicioAutomatico: v }); }),
           marca('Acceso directo en el escritorio de Windows', datos.accesoDirecto, v => { datos.accesoDirecto = v; enviar({ accesoDirecto: v }); }),
           marca('Triple clic en el fondo del escritorio: ocultar o mostrar los widgets', config.ocultarConTripleClic !== false, v => config.ocultarConTripleClic = v),
           marca('Acomodar las ventanas nuevas según las reglas', config.organizar.activo, v => config.organizar.activo = v),
           marca('Buscar versiones nuevas una vez al día', config.actualizaciones.automatico !== false, v => config.actualizaciones.automatico = v),
         ),
+        el('p', { class: 'nota' }, 'El tema, el efecto, la opacidad y el tamaño se ven al instante en los widgets abiertos. Si cierra esta ventana sin guardar, vuelven a como estaban.'),
         el('p', { class: 'nota' }, datos.instalado ? `Instalado · versión ${datos.version}` : `Sin instalar (se ejecuta desde donde está) · versión ${datos.version}`),
       ));
       s.append(el('h3', {}, 'Reproductor y navegadores'));
@@ -176,13 +182,15 @@
             campo('Pantalla', selector(opcionesPantallas(), w.pantalla ?? null, v => { if (v === null) delete w.pantalla; else w.pantalla = v; }, 'La de los widgets')),
             marca('Fijo (sin marco, al fondo)', w.fijo !== false, v => w.fijo = v),
             campo('Fondo', el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(w.fondo || '') ? w.fondo : '#0b1220', oninput: e => w.fondo = e.target.value })),
-            w.integrado === 'reproductor' ? campo('Diseño', selector(datos.disenos.map(d => ({ valor: d, texto: d })), (w.opciones || {}).diseno || 'tarjeta', v => { w.opciones = w.opciones || {}; w.opciones.diseno = v ?? 'tarjeta'; })) : null,
+            w.integrado ? deslizador('Opacidad del fondo', Math.round((w.opacidad ?? 1) * 100), 20, 100, v => w.opacidad = v / 100) : null,
+            campo('Tamaño del contenido (%)', numero(w.zoom ?? 100, v => w.zoom = v ?? 100, { min: 50, max: 200, step: 10 })),            disenosDe(w) ? campo('Diseño', selector(disenosDe(w).map(d => ({ valor: d, texto: NOMBRE_DISENO[d] || d })), (w.opciones || {}).diseno || disenosDe(w)[0], v => { w.opciones = w.opciones || {}; w.opciones.diseno = v ?? disenosDe(w)[0]; })) : null,
             w.integrado === 'reloj' ? campo('Formato', selector([{ valor: '24', texto: '24 horas' }, { valor: '12', texto: '12 horas' }], (w.opciones || {}).formato || '24', v => { w.opciones = w.opciones || {}; w.opciones.formato = v ?? '24'; })) : null,
             w.integrado === 'reloj' ? marca('Segundos', (w.opciones || {}).segundos === 'si', v => { w.opciones = w.opciones || {}; w.opciones.segundos = v ? 'si' : 'no'; }) : null,
             w.integrado === 'reloj' ? marca('Fecha', (w.opciones || {}).fecha !== 'no', v => { w.opciones = w.opciones || {}; w.opciones.fecha = v ? 'si' : 'no'; }) : null,
             w.integrado === 'notas' ? campo('Archivo donde se guardan (vacío = carpeta de datos; puede ser OneDrive)', texto((w.opciones || {}).archivo, v => { w.opciones = w.opciones || {}; if (v.trim()) w.opciones.archivo = v.trim(); else delete w.opciones.archivo; }, 'largo', { placeholder: '%OneDrive%\\Notas\\escritorio.txt' })) : null,
             w.url ? campo('Programa que lo inicia si no responde', texto(w.iniciar, v => w.iniciar = v, 'largo', { placeholder: 'C:\\…\\iniciar.bat' })) : null,
           ),
+          w.integrado === 'reproductor' ? vetoDisenos(w) : null,
         );
         s.append(t);
       }
@@ -201,6 +209,29 @@
       )));
       return s;
     }
+    const NOMBRE_DISENO = {
+      tarjeta: 'Tarjeta', vinilo: 'Vinilo', minimo: 'Mínimo', portada: 'Portada', neon: 'Neón', casete: 'Casete', cristal: 'Cristal', columna: 'Columna', terminal: 'Terminal', ondas: 'Ondas',
+      clasico: 'Clásico', digital: 'Digital', analogico: 'Analógico', texto: 'En palabras',
+      lista: 'Lista', anillos: 'Anillos', compacto: 'Compacto', barras: 'Barras', grafica: 'Gráfica',
+      simple: 'Simple', adhesiva: 'Nota adhesiva', cuaderno: 'Cuaderno', cuadricula: 'Cuadrícula', dock: 'Dock',
+    };
+    const disenosDe = w => (w.integrado && datos.disenos && datos.disenos[w.integrado]) || null;
+
+    // El botón de diseño del reproductor pasa por todos; aquí se apagan los que no se quieran ver.
+    function vetoDisenos(w) {
+      const todos = disenosDe(w);
+      const ocultos = new Set(((w.opciones || {}).ocultos || '').split(',').map(x => x.trim()).filter(Boolean));
+      const guardar = () => { w.opciones = w.opciones || {}; if (ocultos.size) w.opciones.ocultos = [...ocultos].join(','); else delete w.opciones.ocultos; };
+      return el('div', {},
+        el('h3', {}, 'Diseños que muestra el botón del reproductor'),
+        el('div', { class: 'fila' }, todos.map(d => marca(NOMBRE_DISENO[d] || d, !ocultos.has(d), v => {
+          if (v) ocultos.delete(d); else ocultos.add(d);
+          if (ocultos.size >= todos.length) { ocultos.delete(d); pintar(); return; }  // al menos uno queda
+          guardar();
+        }))),
+      );
+    }
+
     function agregarWidget(idDeseado, ajustes) {
       let id = idDeseado; for (let n = 2; config.widgets[id]; n++) id = `${idDeseado}-${n}`;
       config.widgets[id] = ajustes;
@@ -326,7 +357,17 @@
       return objeto;
     }
     function estado(texto, clase = '') { const e = document.getElementById('estado'); e.textContent = texto; e.className = `estado ${clase}`; }
-    document.getElementById('guardar').addEventListener('click', () => { estado('Guardando…'); enviar({ guardar: limpiar(config) }); });
+    document.getElementById('guardar').addEventListener('click', () => { clearTimeout(relojVista); estado('Guardando…'); enviar({ guardar: limpiar(config) }); });
+
+    // ——— Vista previa: cada cambio se manda a la app (agrupado), que lo muestra en los widgets sin guardar.
+    let relojVista = null;
+    function programarVista() {
+      if (!config) return;
+      clearTimeout(relojVista);
+      relojVista = setTimeout(() => enviar({ vistaPrevia: limpiar(config) }), 150);
+    }
+    document.addEventListener('input', programarVista);
+    document.addEventListener('change', programarVista);
     document.getElementById('abrirJson').addEventListener('click', () => enviar({ accion: 'abrirJson' }));
     document.getElementById('abrirCarpeta').addEventListener('click', () => enviar({ accion: 'abrirCarpeta' }));
     addEventListener('keydown', e => { if (e.ctrlKey && e.key === 's') { e.preventDefault(); document.getElementById('guardar').click(); } });

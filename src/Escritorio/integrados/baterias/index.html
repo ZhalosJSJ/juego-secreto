@@ -13,6 +13,30 @@
     li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 5px; font-size: 14px; }
     li svg { grid-row: span 2; width: 22px; height: 22px; color: var(--tenue); }
     li .barra { grid-column: 2 / 4; }
+    li .anillo { display: none; }
+
+    /* ——— Anillos: un círculo por aparato, con el ícono en el centro ——— */
+    [data-diseno="anillos"] ul { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 6px; }
+    [data-diseno="anillos"] li { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; font-size: 12px; text-align: center; min-width: 0; }
+    [data-diseno="anillos"] li .anillo { display: block; width: 58px; height: 58px; transform: rotate(-90deg); }
+    [data-diseno="anillos"] .anillo circle { fill: none; stroke-width: 6; }
+    [data-diseno="anillos"] .anillo .pista { stroke: var(--pista); }
+    [data-diseno="anillos"] .anillo .nivel { stroke: var(--bien); stroke-linecap: round; transition: stroke-dasharray .5s; }
+    [data-diseno="anillos"] .medio .anillo .nivel { stroke: var(--medio); }
+    [data-diseno="anillos"] .alto .anillo .nivel { stroke: var(--alto); }
+    [data-diseno="anillos"] li > svg:first-child { position: absolute; top: 18px; left: 50%; margin-left: -11px; }
+    [data-diseno="anillos"] li .barra { display: none; }
+    [data-diseno="anillos"] li .nombre { max-width: 100%; color: var(--tenue); order: 3; }
+    [data-diseno="anillos"] li .valor { font-size: 14px; order: 2; }
+
+    /* ——— Compacto: una línea por aparato, sin barra ——— */
+    [data-diseno="compacto"] { padding: 8px 12px; }
+    [data-diseno="compacto"] header { margin-bottom: 4px; }
+    [data-diseno="compacto"] ul { gap: 3px; }
+    [data-diseno="compacto"] li { grid-template-columns: 16px minmax(0, 1fr) auto; font-size: 13px; }
+    [data-diseno="compacto"] li svg { grid-row: auto; width: 16px; height: 16px; }
+    [data-diseno="compacto"] li .barra { display: none; }
+    [data-diseno="compacto"] li .valor { font-size: 13px; }
   </style>
 </head>
 <body>
@@ -45,7 +69,8 @@
       const conDato = Number.isFinite(nivel);
       li.className = !conDato ? 'sin-dato' : nivel <= 20 ? 'alto' : nivel <= 50 ? 'medio' : '';
       li.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[tipo]}</svg>`
-        + '<span class="recortado nombre"></span><span class="valor"></span><div class="barra"><i></i></div>';
+        + '<span class="recortado nombre"></span><span class="valor"></span><div class="barra"><i></i></div>'
+        + `<svg class="anillo" viewBox="0 0 40 40" aria-hidden="true"><circle class="pista" cx="20" cy="20" r="16"/><circle class="nivel" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${conDato ? Math.max(0, Math.min(100, nivel)) : 0} 100"/></svg>`;
       // El nombre viene del aparato: se pone como texto, nunca como HTML.
       li.querySelector('.nombre').textContent = nombre;
       li.querySelector('.nombre').title = nombre;
@@ -62,6 +87,7 @@
       document.getElementById('vacio').hidden = (datos.dispositivos || []).length > 0;
       document.getElementById('hora').textContent = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' }).format(new Date());
     });
+    Escritorio.diseno(['lista', 'anillos', 'compacto']);
     document.addEventListener('click', () => Escritorio.pedir('baterias'));  // clic = actualizar ahora
     Escritorio.pedir('baterias');
   </script>
