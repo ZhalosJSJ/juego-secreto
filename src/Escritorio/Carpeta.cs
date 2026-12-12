@@ -9,7 +9,9 @@ namespace Escritorio;
 /// <summary>
 /// Los widgets «carpeta» (como las carpetas del celular): una cuadrícula de íconos con las aplicaciones
 /// abiertas ahora, o solo las que el usuario eligió. Un clic trae la ventana al frente (o abre el programa
-/// si está cerrado). Lee las ventanas cada 2 s, solo si hay una carpeta en pantalla.
+/// si está cerrado). Solo con una carpeta en pantalla: Windows avisa cuando una ventana aparece, se
+/// esconde, se cierra o pasa al frente, y entonces se vuelven a leer (agrupando ráfagas de avisos).
+/// Una revisión cada 10 s cubre lo que no avisa, como una ventana que recibe su título después de aparecer.
 /// </summary>
 internal sealed class Carpeta : IDisposable
 {
@@ -30,7 +32,14 @@ internal sealed class Carpeta : IDisposable
     }
 
     readonly Aplicacion app;
-    readonly System.Windows.Forms.Timer reloj = new() { Interval = 2000 };
+    readonly System.Windows.Forms.Timer reloj = new() { Interval = 10000 };
+    readonly System.Windows.Forms.Timer pendiente = new() { Interval = 250 };
+    readonly Win32.WinEventProc funcion;  // se guarda para que el recolector no la libere mientras Windows la usa
+    IntPtr ganchoVentanas;
+    IntPtr ganchoFrente;
+    IntPtr ganchoNombre;
+    IntPtr ganchoNube;
+    HashSet<IntPtr> conocidas = new();  // las ventanas de la última lectura
     readonly Dictionary<string, string> iconos = new(StringComparer.OrdinalIgnoreCase);   // ruta → data URL
     readonly Dictionary<string, string> nombres = new(StringComparer.OrdinalIgnoreCase);  // ruta → nombre para mostrar
     readonly Dictionary<string, string> ultimo = new();                                   // widget → lo último que se le mandó (sin íconos)
@@ -40,23 +49,82 @@ internal sealed class Carpeta : IDisposable
     public Carpeta(Aplicacion app)
     {
         this.app = app;
+        funcion = AlEvento;
         reloj.Tick += (_, _) => Actualizar();
+        pendiente.Tick += (_, _) =>
+        {
+            pendiente.Stop();
+            Actualizar();
+        };
     }
 
+    /// <summary>Debe llamarse desde el hilo de la interfaz: los avisos de Windows llegan por su cola de mensajes.</summary>
     public void Activar(bool activo)
     {
         if (activo)
+        {
+            if (reloj.Enabled)
+                return;
+            ganchoVentanas = Win32.SetWinEventHook(Win32.EVENT_OBJECT_DESTROY, Win32.EVENT_OBJECT_HIDE, IntPtr.Zero, funcion, 0, 0,
+                Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS);
+            ganchoFrente = Win32.SetWinEventHook(Win32.EVENT_SYSTEM_FOREGROUND, Win32.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, funcion, 0, 0,
+                Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS);
+            // Chrome, Discord y las apps de la Tienda aparecen ocultas para Windows («cloaked») o sin título,
+            // y se muestran o se nombran un momento después: sin estos avisos, la carpeta las vería tarde.
+            ganchoNombre = Win32.SetWinEventHook(Win32.EVENT_OBJECT_NAMECHANGE, Win32.EVENT_OBJECT_NAMECHANGE, IntPtr.Zero, funcion, 0, 0,
+                Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS);
+            ganchoNube = Win32.SetWinEventHook(Win32.EVENT_OBJECT_CLOAKED, Win32.EVENT_OBJECT_UNCLOAKED, IntPtr.Zero, funcion, 0, 0,
+                Win32.WINEVENT_OUTOFCONTEXT | Win32.WINEVENT_SKIPOWNPROCESS);
+            // Sin avisos de Windows se vuelve a revisar seguido, como antes.
+            reloj.Interval = ganchoVentanas == IntPtr.Zero ? 2000 : 10000;
             reloj.Start();
+            Actualizar();
+        }
         else
         {
             reloj.Stop();
+            pendiente.Stop();
+            Desenganchar();
             ultimo.Clear();
             iconosEnviados.Clear();
             buscadas.Clear();
         }
     }
 
-    public void Dispose() => reloj.Dispose();
+    void Desenganchar()
+    {
+        if (ganchoVentanas != IntPtr.Zero)
+            Win32.UnhookWinEvent(ganchoVentanas);
+        if (ganchoFrente != IntPtr.Zero)
+            Win32.UnhookWinEvent(ganchoFrente);
+        if (ganchoNombre != IntPtr.Zero)
+            Win32.UnhookWinEvent(ganchoNombre);
+        if (ganchoNube != IntPtr.Zero)
+            Win32.UnhookWinEvent(ganchoNube);
+        ganchoVentanas = ganchoFrente = ganchoNombre = ganchoNube = IntPtr.Zero;
+    }
+
+    /// <summary>Una ventana apareció, se escondió, se cerró o pasó al frente: se relee en un momento, una sola vez por ráfaga.</summary>
+    void AlEvento(IntPtr g, uint evento, IntPtr hwnd, int idObjeto, int idHijo, uint hilo, uint tiempo)
+    {
+        if (idObjeto != Win32.OBJID_WINDOW || idHijo != 0 || hwnd == IntPtr.Zero)
+            return;
+        // Solo importan las ventanas de primer nivel. Una cerrada ya no se puede consultar: cuenta si estaba en la carpeta.
+        if (evento == Win32.EVENT_OBJECT_DESTROY ? !conocidas.Contains(hwnd) : Win32.GetAncestor(hwnd, Win32.GA_ROOT) != hwnd)
+            return;
+        // Los títulos cambian sin parar (una canción, una pestaña): solo cuenta el de una ventana que aún no está en la carpeta.
+        if (evento == Win32.EVENT_OBJECT_NAMECHANGE && (conocidas.Contains(hwnd) || !Organizador.EsVentanaPrincipal(hwnd)))
+            return;
+        pendiente.Stop();
+        pendiente.Start();
+    }
+
+    public void Dispose()
+    {
+        Desenganchar();
+        reloj.Dispose();
+        pendiente.Dispose();
+    }
 
     /// <summary>El widget se abrió: se le manda todo, íconos incluidos.</summary>
     public void Pedir(VentanaWidget ventana)
@@ -301,6 +369,7 @@ internal sealed class Carpeta : IDisposable
             grupo.Activa |= hwnd == primero;
             return true;
         }, IntPtr.Zero);
+        conocidas = grupos.Values.SelectMany(g => g.Ventanas).ToHashSet();
         return grupos;
     }
 

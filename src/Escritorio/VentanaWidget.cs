@@ -31,6 +31,8 @@ internal sealed class VentanaWidget : Form
     readonly Rect inicial;
     bool activa;
     bool conectando;
+    bool escondida;   // la escondió el triple clic (o el atajo «ocultar»)
+    bool suspendida;  // su navegador está suspendido: no recibe mensajes hasta reanudarse
     Uri? direccion;
 
     public string Id { get; }
@@ -160,6 +162,64 @@ internal sealed class VentanaWidget : Form
         if (fijo)
             AlFondo();
         base.OnDeactivate(e);
+    }
+
+    // --- Escondida: su navegador se suspende y gasta lo mínimo; al volver, se reanuda y pide datos frescos ---
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (web.CoreWebView2 is null)
+            return;
+        if (!Visible)
+        {
+            escondida = true;
+            // Después de que WinForms marque el navegador como no visible (si no, Windows no deja suspenderlo).
+            BeginInvoke(Suspender);
+        }
+        else if (escondida)
+        {
+            escondida = false;
+            Reanudar();
+            app.WidgetVisibleDeNuevo(this);
+        }
+    }
+
+    async void Suspender()
+    {
+        if (IsDisposed || Visible || web.CoreWebView2 is not { } core)
+            return;
+        try
+        {
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+            bool listo = await core.TrySuspendAsync();
+            if (IsDisposed)
+                return;
+            suspendida = listo;
+            if (Visible)
+                Reanudar();  // volvió a mostrarse mientras se suspendía
+        }
+        catch (Exception error) when (error is InvalidOperationException or COMException)
+        {
+            Registro.Info($"No se suspendió el widget «{Id}» escondido: {error.Message}");
+        }
+    }
+
+    void Reanudar()
+    {
+        if (web.CoreWebView2 is not { } core)
+            return;
+        try
+        {
+            core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+            if (core.IsSuspended)
+                core.Resume();
+        }
+        catch (Exception error) when (error is InvalidOperationException or COMException)
+        {
+            Registro.Info($"No se reanudó el widget «{Id}»: {error.Message}");
+        }
+        suspendida = false;
     }
 
     /// <summary>Se dispara al soltar la ventana después de moverla o cambiarle el tamaño.</summary>
@@ -434,7 +494,7 @@ internal sealed class VentanaWidget : Form
     /// <summary>Envía datos a la página, solo si es un widget incluido en la app.</summary>
     public void Enviar(string json)
     {
-        if (!IsDisposed && web.CoreWebView2 is not null && direccion?.Host == Rutas.HostIntegrados)
+        if (!IsDisposed && !suspendida && web.CoreWebView2 is not null && direccion?.Host == Rutas.HostIntegrados)
             web.CoreWebView2.PostWebMessageAsJson(json);
     }
 

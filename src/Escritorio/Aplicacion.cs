@@ -27,6 +27,9 @@ internal sealed class Aplicacion : ApplicationContext
     Action? accionDelGlobo;
     // Triple clic en el escritorio: los widgets siguen vivos, solo escondidos (no se guarda: al reiniciar se ven).
     bool widgetsOcultos;
+    // Arranque escalonado: los primeros segundos solo se abren los widgets livianos.
+    bool arrancando = true;
+    readonly System.Windows.Forms.Timer escalonado = new() { Interval = 4000 };
     readonly System.Windows.Forms.Timer atenuador = new() { Interval = 80 };
     readonly Dictionary<int, Action> accionesDeAtajo = new();
     Dictionary<string, WidgetEfectivo> efectivos = new();
@@ -87,6 +90,14 @@ internal sealed class Aplicacion : ApplicationContext
         if (escritorioPedido is not null)
             Estado.Escritorio = IdEscritorio(escritorioPedido);
         AplicarEscritorio();
+        // Unos segundos después, los pesados (Gran Sabio, reproductor, baterías…), para no competir con el inicio de Windows.
+        escalonado.Tick += (_, _) =>
+        {
+            escalonado.Stop();
+            arrancando = false;
+            AplicarEscritorio();
+        };
+        escalonado.Start();
         // Si la app se cerró a medias con un fondo cambiado, esto lo restaura; si no, pone el del escritorio actual.
         if (EscritorioActual?.Fondos is not null || Estado.FondosOriginales is not null)
             fondos.Aplicar(EscritorioActual?.Fondos);
@@ -338,8 +349,22 @@ internal sealed class Aplicacion : ApplicationContext
     void AlternarOcultos()
     {
         widgetsOcultos = !widgetsOcultos;
+        // Escondidos, lo que solo los alimenta a ellos se detiene; al volver se reanuda.
+        ActualizarServicios();
         foreach (var ventana in widgets.Where(v => !v.IsDisposed))
             ventana.Visible = !widgetsOcultos;
+    }
+
+    /// <summary>Un widget escondido volvió a verse: se le manda lo de ahora (lo que cambió mientras tanto no le llegó).</summary>
+    public void WidgetVisibleDeNuevo(VentanaWidget ventana)
+    {
+        switch (ventana.Ajustes.Integrado)
+        {
+            case "baterias": baterias.Pedir(ventana); break;
+            case "reproductor": reproductor.Pedir(); break;
+            case "rendimiento": rendimiento.Pedir(); break;
+            case "carpeta": carpeta.Pedir(ventana); break;
+        }
     }
 
     // --- Atenuar al hablar: mientras se mantiene Espacio sobre el widget elegido ---
@@ -421,17 +446,33 @@ internal sealed class Aplicacion : ApplicationContext
                     existente.Show();
                 continue;
             }
+            if (arrancando && EsPesado(widget.Ajustes))
+                continue;  // se abre al terminar el arranque escalonado
             var ventana = new VentanaWidget(this, widget.Id, widget.Ajustes, rect, Estado.Bloqueado);
             ventana.FormClosed += (_, _) => widgets.Remove(ventana);
             widgets.Add(ventana);
             if (!widgetsOcultos)
                 ventana.Show();  // si están ocultos, aparece con los demás en el próximo triple clic
         }
-        baterias.Activar(widgets.Any(w => w.Ajustes.Integrado == "baterias"));
+        ActualizarServicios();
+    }
+
+    /// <summary>Widgets que cuestan más al abrirse: los de un programa aparte (url) y los que consultan a Windows al empezar.</summary>
+    static bool EsPesado(AjustesWidget ajustes) =>
+        !string.IsNullOrWhiteSpace(ajustes.Url) || ajustes.Integrado is "reproductor" or "baterias" or "carpeta";
+
+    /// <summary>
+    /// Enciende lo que alimenta a los widgets en pantalla y apaga lo demás. Con los widgets escondidos se
+    /// detienen las baterías, el rendimiento y la carpeta; el reproductor sigue si hay atajos de música.
+    /// </summary>
+    void ActualizarServicios()
+    {
+        bool hay(string integrado) => !widgetsOcultos && widgets.Any(w => w.Ajustes.Integrado == integrado);
+        baterias.Activar(hay("baterias"));
         bool atajosDeMusica = Config.Atajos.Keys.Any(k => k is "alternar" or "siguiente" or "anterior");
-        _ = reproductor.Activar(atajosDeMusica || widgets.Any(w => w.Ajustes.Integrado == "reproductor"));
-        rendimiento.Activar(widgets.Any(w => w.Ajustes.Integrado == "rendimiento"));
-        carpeta.Activar(widgets.Any(w => w.Ajustes.Integrado == "carpeta"));
+        _ = reproductor.Activar(atajosDeMusica || hay("reproductor"));
+        rendimiento.Activar(hay("rendimiento"));
+        carpeta.Activar(hay("carpeta"));
     }
 
     void CerrarWidgets()
@@ -947,6 +988,7 @@ internal sealed class Aplicacion : ApplicationContext
     {
         SystemEvents.DisplaySettingsChanged -= PantallasCambiaron;
         atenuador.Stop();
+        escalonado.Dispose();
         tripleClic.Dispose();
         if (atenuando)
             mezclador.Restaurar();

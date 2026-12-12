@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.8.2
+
+- Widgets escondidos (triple clic o «Ocultar widgets»): su navegador se suspende y baja su memoria, y se detienen las baterías, el rendimiento y la carpeta de aplicaciones mientras no se vean. Al volver a mostrarlos se reanudan con los datos de ese momento. El reproductor sigue si hay atajos de música.
+- Carpeta de aplicaciones: ya no revisa las ventanas cada 2 segundos. Windows avisa cuando una ventana aparece, se hace visible, recibe su título, se esconde, se cierra o pasa al frente, y además hay una revisión de respaldo cada 10 segundos.
+- Arranque escalonado: al iniciar, primero aparecen los widgets livianos (reloj, notas, rendimiento) y unos 4 segundos después el Gran Sabio, el reproductor, las baterías y la carpeta, para no competir con el inicio de Windows.
+
 ## 0.8.1
 
 - Triple clic en una parte vacía del fondo del escritorio: los widgets se esconden y queda solo el fondo; otro triple clic los vuelve a mostrar, sin quitarle el foco a lo que esté usando. Los widgets siguen funcionando mientras están ocultos, y al cambiar de escritorio o reiniciar la app vuelven a verse.
