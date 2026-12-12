@@ -81,4 +81,40 @@ public class CarpetasPruebas
         Assert.DoesNotContain(config.IncluidosQueFaltan(), i => i.Plantilla.Integrado == "carpeta");
         Assert.Equal("carpeta-2", config.IdLibre("carpeta"));
     }
+
+    [Fact]
+    public void RefrescarTomaLaRutaYElIdDeLoQueEstaAbierto()
+    {
+        var estado = new CarpetaEstado { Todas = false, Apps = [new() { Programa = "discord", Ruta = @"C:\D\app-1.0.1\Discord.exe" }, new() { Programa = "brave", Ruta = @"C:\Apps\brave.exe" }] };
+        var abiertas = new[] { new AppAbierta("Discord", "Discord", @"C:\D\app-1.0.2\Discord.exe", 1, false, "") };
+        Assert.True(Carpetas.Refrescar(estado, abiertas));
+        Assert.Equal(@"C:\D\app-1.0.2\Discord.exe", estado.Apps[0].Ruta);
+        Assert.Equal(@"C:\Apps\brave.exe", estado.Apps[1].Ruta);
+        Assert.False(Carpetas.Refrescar(estado, abiertas));
+
+        var tienda = new[] { new AppAbierta("brave", "Brave", @"C:\Apps\brave.exe", 1, false, "Brave_x!App") };
+        Assert.True(Carpetas.Refrescar(estado, tienda));
+        Assert.Equal("Brave_x!App", estado.Apps[1].Aumid);
+    }
+
+    [Fact]
+    public void PaqueteDeLaTiendaSinVersion()
+    {
+        var p = Carpetas.PaqueteDe(@"C:\Program Files\WindowsApps\Claude_18.57950.2.0_x64__pzs8sxrjxfjjc\app\claude.exe");
+        Assert.Equal(("Claude_pzs8sxrjxfjjc", @"app\claude.exe"), p);
+        Assert.Equal("5319275A.WhatsAppDesktop_cv1g1gvanyjgm",
+            Carpetas.PaqueteDe(@"C:\Program Files\WindowsApps\5319275A.WhatsAppDesktop_2.2647.101.0_x64__cv1g1gvanyjgm\WhatsApp.Root.exe")?.Familia);
+        Assert.Null(Carpetas.PaqueteDe(@"C:\Apps\brave.exe"));
+        Assert.Null(Carpetas.PaqueteDe(@"C:\Program Files\WindowsApps\raro\x.exe"));
+    }
+
+    [Fact]
+    public void SquirrelBuscaLaCarpetaMasNueva()
+    {
+        Assert.Equal((@"C:\U\Discord", "Discord.exe"), Carpetas.SquirrelDe(@"C:\U\Discord\app-1.0.9272\Discord.exe"));
+        Assert.Null(Carpetas.SquirrelDe(@"C:\Apps\brave.exe"));
+        Assert.Equal(@"C:\U\Discord\app-1.0.10000",
+            Carpetas.VersionMasNueva([@"C:\U\Discord\app-1.0.9273", @"C:\U\Discord\app-1.0.10000", @"C:\U\Discord\app-x", @"C:\U\Discord\ap"]));
+        Assert.Null(Carpetas.VersionMasNueva([]));
+    }
 }

@@ -24,6 +24,7 @@ internal sealed class Carpeta : IDisposable
     sealed class Grupo
     {
         public string Ruta = "";
+        public string Aumid = "";
         public List<IntPtr> Ventanas = new();
         public bool Activa;
     }
@@ -34,6 +35,7 @@ internal sealed class Carpeta : IDisposable
     readonly Dictionary<string, string> nombres = new(StringComparer.OrdinalIgnoreCase);  // ruta → nombre para mostrar
     readonly Dictionary<string, string> ultimo = new();                                   // widget → lo último que se le mandó (sin íconos)
     readonly Dictionary<string, HashSet<string>> iconosEnviados = new();                  // widget → íconos que ya tiene
+    readonly HashSet<string> buscadas = new(StringComparer.OrdinalIgnoreCase);             // rutas perdidas que ya se intentó encontrar
 
     public Carpeta(Aplicacion app)
     {
@@ -50,6 +52,7 @@ internal sealed class Carpeta : IDisposable
             reloj.Stop();
             ultimo.Clear();
             iconosEnviados.Clear();
+            buscadas.Clear();
         }
     }
 
@@ -125,6 +128,8 @@ internal sealed class Carpeta : IDisposable
     {
         var estado = EstadoDe(ventana.Id);
         var abiertas = grupos.Select(p => Abierta(p.Key, p.Value)).ToList();
+        if (PonerAlDia(estado, abiertas))
+            app.GuardarEstado();
         var (items, disponibles) = Carpetas.Combinar(estado, abiertas);
 
         object Forma(ItemCarpeta i, bool conIcono) => new { programa = i.Programa, nombre = i.Nombre, abierta = i.Abierta, ventanas = i.Ventanas, activa = i.Activa, fijada = i.Fijada, icono = conIcono ? Icono(i.Ruta) : null };
@@ -148,7 +153,70 @@ internal sealed class Carpeta : IDisposable
     }
 
     AppAbierta Abierta(string clave, Grupo grupo) =>
-        new(clave, Nombre(grupo.Ruta, clave), grupo.Ruta, grupo.Ventanas.Count, grupo.Activa);
+        new(clave, Nombre(grupo.Ruta, clave), grupo.Ruta, grupo.Ventanas.Count, grupo.Activa, grupo.Aumid);
+
+    // --- Rutas que cambian con las actualizaciones ---
+
+    /// <summary>
+    /// Las elegidas abiertas toman la ruta de lo que corre ahora; las cerradas cuya ruta ya no existe
+    /// (el programa se actualizó y borró la carpeta anterior) se buscan donde quedó la versión nueva.
+    /// </summary>
+    bool PonerAlDia(CarpetaEstado estado, List<AppAbierta> abiertas)
+    {
+        bool cambio = Carpetas.Refrescar(estado, abiertas);
+        foreach (var fija in estado.Apps)
+            cambio |= Encontrar(fija);
+        return cambio;
+    }
+
+    /// <summary>Busca la versión actual de una elegida que se movió. Devuelve si cambió algo.</summary>
+    bool Encontrar(AppCarpeta fija)
+    {
+        var paquete = Carpetas.PaqueteDe(fija.Ruta);
+        if ((File.Exists(fija.Ruta) && (paquete is null || fija.Aumid.Length > 0)) || !buscadas.Add(fija.Ruta))
+            return false;
+        bool cambio = false;
+        try
+        {
+            if (paquete is { } p)
+            {
+                // Apps de la Tienda: la carpeta lleva la versión; el paquete instalado dice dónde está ahora.
+                var instalado = new Windows.Management.Deployment.PackageManager().FindPackagesForUser("", p.Familia).FirstOrDefault();
+                if (instalado is not null)
+                {
+                    var nueva = Path.Combine(instalado.InstalledLocation.Path, p.Relativa);
+                    if (File.Exists(nueva) && !string.Equals(nueva, fija.Ruta, StringComparison.OrdinalIgnoreCase))
+                    {
+                        fija.Ruta = nueva;
+                        cambio = true;
+                    }
+                    if (fija.Aumid.Length == 0 && instalado.GetAppListEntries().FirstOrDefault() is { } entrada)
+                    {
+                        fija.Aumid = entrada.AppUserModelId;
+                        cambio = true;
+                    }
+                }
+            }
+            else if (Carpetas.SquirrelDe(fija.Ruta) is { } sq && Directory.Exists(sq.Raiz))
+            {
+                // Discord, Slack…: cada actualización va a una carpeta «app-x.y.z» nueva y borra la anterior.
+                var carpeta = Carpetas.VersionMasNueva(Directory.GetDirectories(sq.Raiz, "app-*"));
+                var nueva = carpeta is null ? null : Path.Combine(carpeta, sq.Archivo);
+                if (nueva is not null && File.Exists(nueva))
+                {
+                    fija.Ruta = nueva;
+                    cambio = true;
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            Registro.Info($"No se encontró la versión actual de {fija.Programa}: {error.GetType().Name}");
+        }
+        if (cambio)
+            Registro.Info($"Carpeta: {fija.Programa} ahora está en {fija.Ruta}");
+        return cambio;
+    }
 
     // --- Abrir o traer al frente ---
 
@@ -163,12 +231,27 @@ internal sealed class Carpeta : IDisposable
             return;
         }
         var fija = estado.Apps.FirstOrDefault(a => Carpetas.Clave(a.Programa) == clave);
-        if (fija is null || !File.Exists(fija.Ruta))
+        if (fija is not null && Encontrar(fija))
+            app.GuardarEstado();
+        try
         {
-            app.Avisar($"No se encontró «{programa}» para abrirlo.");
-            return;
+            if (fija is not null && fija.Aumid.Length > 0)
+            {
+                // Las apps de la Tienda no se pueden lanzar desde su .exe (acceso denegado): se abren por su id.
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{fija.Aumid}") { UseShellExecute = true });
+                return;
+            }
+            if (fija is not null && File.Exists(fija.Ruta))
+            {
+                Process.Start(new ProcessStartInfo(fija.Ruta) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(fija.Ruta)! });
+                return;
+            }
         }
-        Process.Start(new ProcessStartInfo(fija.Ruta) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(fija.Ruta)! });
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            Registro.Error($"No se pudo abrir {programa}", error);
+        }
+        app.Avisar($"No se pudo abrir «{fija?.Nombre ?? programa}». Ábralo una vez por su cuenta y la carpeta recordará dónde está.");
     }
 
     static void Traer(IntPtr hwnd)
@@ -213,7 +296,7 @@ internal sealed class Carpeta : IDisposable
             if (clave.Length == 0 || Excluidos.Contains(clave))
                 return true;
             if (!grupos.TryGetValue(clave, out var grupo))
-                grupos[clave] = grupo = new Grupo { Ruta = ruta };
+                grupos[clave] = grupo = new Grupo { Ruta = ruta, Aumid = AumidDe(pid) };
             grupo.Ventanas.Add(hwnd);
             grupo.Activa |= hwnd == primero;
             return true;
@@ -231,6 +314,24 @@ internal sealed class Carpeta : IDisposable
             var texto = new StringBuilder(1024);
             int largo = texto.Capacity;
             return Nativo.QueryFullProcessImageName(proceso, 0, texto, ref largo) ? texto.ToString() : null;
+        }
+        finally
+        {
+            Nativo.CloseHandle(proceso);
+        }
+    }
+
+    /// <summary>El id de app (AUMID) si el proceso es una app empaquetada (Tienda/MSIX); vacío si no.</summary>
+    static string AumidDe(uint pid)
+    {
+        var proceso = Nativo.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+        if (proceso == IntPtr.Zero)
+            return "";
+        try
+        {
+            var texto = new StringBuilder(256);
+            uint largo = (uint)texto.Capacity;
+            return Nativo.GetApplicationUserModelId(proceso, ref largo, texto) == 0 ? texto.ToString() : "";
         }
         finally
         {
@@ -297,5 +398,7 @@ internal sealed class Carpeta : IDisposable
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr identificador);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern bool QueryFullProcessImageName(IntPtr proceso, uint banderas, StringBuilder ruta, ref int largo);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetApplicationUserModelId(IntPtr proceso, ref uint largo, StringBuilder aumid);
     }
 }

@@ -23,7 +23,10 @@ internal sealed class Aplicacion : ApplicationContext
     readonly Carpeta carpeta;
     readonly Actualizaciones actualizaciones;
     readonly Fondos fondos;
+    readonly ClicsEnEscritorio tripleClic;
     Action? accionDelGlobo;
+    // Triple clic en el escritorio: los widgets siguen vivos, solo escondidos (no se guarda: al reiniciar se ven).
+    bool widgetsOcultos;
     readonly System.Windows.Forms.Timer atenuador = new() { Interval = 80 };
     readonly Dictionary<int, Action> accionesDeAtajo = new();
     Dictionary<string, WidgetEfectivo> efectivos = new();
@@ -80,6 +83,7 @@ internal sealed class Aplicacion : ApplicationContext
         carpeta = new Carpeta(this);
         actualizaciones = new Actualizaciones(this);
         fondos = new Fondos(this);
+        tripleClic = new ClicsEnEscritorio(this, AlternarOcultos);
         if (escritorioPedido is not null)
             Estado.Escritorio = IdEscritorio(escritorioPedido);
         AplicarEscritorio();
@@ -88,6 +92,7 @@ internal sealed class Aplicacion : ApplicationContext
             fondos.Aplicar(EscritorioActual?.Fondos);
         organizador.Iniciar();
         RegistrarAtajos();
+        tripleClic.Activar(Config.OcultarConTripleClic);
         atenuador.Start();
         actualizaciones.Iniciar();
         if (escritorioPedido is not null && EscritorioActual is not null)
@@ -199,6 +204,7 @@ internal sealed class Aplicacion : ApplicationContext
 
     public void CambiarEscritorio(string? id)
     {
+        widgetsOcultos = false;  // al cambiar de escritorio, sus widgets se ven
         Estado.Escritorio = id;
         GuardarEstado();
         AplicarEscritorio();
@@ -299,6 +305,7 @@ internal sealed class Aplicacion : ApplicationContext
                 "anterior" => () => _ = reproductor.Accion("anterior", null, 0),
                 "libre" => () => CambiarEscritorio(null),
                 "configuracion" => AbrirAjustes,
+                "ocultar" => AlternarOcultos,
                 _ when accion.StartsWith(prefijoActivar, StringComparison.Ordinal) => () => TraerWidget(accion[prefijoActivar.Length..]),
                 _ => null,
             };
@@ -316,9 +323,23 @@ internal sealed class Aplicacion : ApplicationContext
     {
         var ventana = widgets.FirstOrDefault(w => w.Id == id);
         if (ventana is null)
+        {
             Avisar($"El widget «{id}» no está en el escritorio actual.");
-        else
-            ventana.Traer();
+            return;
+        }
+        if (widgetsOcultos)
+            AlternarOcultos();
+        ventana.Traer();
+    }
+
+    // --- Ocultar los widgets: triple clic en el fondo del escritorio (o el atajo «ocultar») ---
+
+    /// <summary>Esconde todos los widgets para que solo quede el fondo, o los vuelve a mostrar sin activarlos.</summary>
+    void AlternarOcultos()
+    {
+        widgetsOcultos = !widgetsOcultos;
+        foreach (var ventana in widgets.Where(v => !v.IsDisposed))
+            ventana.Visible = !widgetsOcultos;
     }
 
     // --- Atenuar al hablar: mientras se mantiene Espacio sobre el widget elegido ---
@@ -396,12 +417,15 @@ internal sealed class Aplicacion : ApplicationContext
             if (existente is not null)
             {
                 existente.Colocar(rect);
+                if (!widgetsOcultos && !existente.Visible)
+                    existente.Show();
                 continue;
             }
             var ventana = new VentanaWidget(this, widget.Id, widget.Ajustes, rect, Estado.Bloqueado);
             ventana.FormClosed += (_, _) => widgets.Remove(ventana);
             widgets.Add(ventana);
-            ventana.Show();
+            if (!widgetsOcultos)
+                ventana.Show();  // si están ocultos, aparece con los demás en el próximo triple clic
         }
         baterias.Activar(widgets.Any(w => w.Ajustes.Integrado == "baterias"));
         bool atajosDeMusica = Config.Atajos.Keys.Any(k => k is "alternar" or "siguiente" or "anterior");
@@ -660,6 +684,7 @@ internal sealed class Aplicacion : ApplicationContext
         CerrarWidgets();
         AplicarEscritorio();
         RegistrarAtajos();
+        tripleClic.Activar(Config.OcultarConTripleClic);
     }
 
     // --- Menú «Widgets» ---
@@ -801,6 +826,12 @@ internal sealed class Aplicacion : ApplicationContext
             escritorios.DropDownItems.Add(new ToolStripMenuItem("Agregue escritorios en config.json") { Enabled = false });
         menu.Items.Add(escritorios);
         menu.Items.Add(CrearMenuWidgets());
+        menu.Items.Add(new ToolStripMenuItem(
+            Config.OcultarConTripleClic ? "Ocultar widgets (o triple clic en el escritorio)" : "Ocultar widgets",
+            null, (_, _) => AlternarOcultos())
+        {
+            Checked = widgetsOcultos,
+        });
         menu.Items.Add("Configuración…", null, (_, _) => AbrirAjustes());
         menu.Items.Add(new ToolStripSeparator());
 
@@ -879,6 +910,7 @@ internal sealed class Aplicacion : ApplicationContext
         Config = CargarConfig();
         Estado = CargarEstado();
         AplicarEscritorio();
+        tripleClic.Activar(Config.OcultarConTripleClic);
     }
 
     void Instalar()
@@ -915,6 +947,7 @@ internal sealed class Aplicacion : ApplicationContext
     {
         SystemEvents.DisplaySettingsChanged -= PantallasCambiaron;
         atenuador.Stop();
+        tripleClic.Dispose();
         if (atenuando)
             mezclador.Restaurar();
         comandos.QuitarAtajos();

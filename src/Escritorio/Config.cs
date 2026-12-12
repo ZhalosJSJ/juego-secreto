@@ -22,7 +22,7 @@ public sealed class Config
     [JsonPropertyName("escritorios")]
     public Dictionary<string, Escritorio> Escritorios { get; set; } = new();
 
-    /// <summary>Atajos de teclado globales: «alternar», «siguiente», «anterior», «libre», «configuracion» → tecla («Ctrl+Alt+P»).</summary>
+    /// <summary>Atajos de teclado globales: «alternar», «siguiente», «anterior», «libre», «configuracion», «ocultar» → tecla («Ctrl+Alt+P»).</summary>
     [JsonPropertyName("atajos")]
     public Dictionary<string, string> Atajos { get; set; } = new();
 
@@ -40,13 +40,17 @@ public sealed class Config
     [JsonPropertyName("reproductor")]
     public AjustesReproductor Reproductor { get; set; } = new();
 
+    /// <summary>Triple clic sobre el fondo del escritorio: oculta los widgets (y otro triple clic los vuelve a mostrar).</summary>
+    [JsonPropertyName("ocultarConTripleClic")]
+    public bool OcultarConTripleClic { get; set; } = true;
+
     /// <summary>Versión del formato de este archivo: al subir, se agregan los widgets incluidos que falten.</summary>
     [JsonPropertyName("formato")]
     public int Formato { get; set; }
 
     public const int FormatoActual = 4;
 
-    public static readonly string[] AccionesDeAtajo = ["alternar", "siguiente", "anterior", "libre", "configuracion"];
+    public static readonly string[] AccionesDeAtajo = ["alternar", "siguiente", "anterior", "libre", "configuracion", "ocultar"];
 
     public static Config PorDefecto() => new()
     {

@@ -69,7 +69,7 @@
     let pestana = localStorage.getItem('pestana') || 'general';
 
     const PESTANAS = [['general', 'General'], ['widgets', 'Widgets'], ['escritorios', 'Escritorios'], ['ventanas', 'Ventanas'], ['atajos', 'Atajos']];
-    const DESCRIPCION_ATAJO = { alternar: 'Reproducir o pausar', siguiente: 'Siguiente pista', anterior: 'Pista anterior', libre: 'Escritorio libre', configuracion: 'Abrir esta configuración' };
+    const DESCRIPCION_ATAJO = { alternar: 'Reproducir o pausar', siguiente: 'Siguiente pista', anterior: 'Pista anterior', libre: 'Escritorio libre', configuracion: 'Abrir esta configuración', ocultar: 'Ocultar o mostrar los widgets' };
 
     // ——— Ayudas para armar la página
     function el(etiqueta, atributos = {}, ...hijos) {
@@ -122,6 +122,7 @@
           campo('Tema de los widgets', selector([{ valor: 'oscuro', texto: 'Oscuro' }, { valor: 'claro', texto: 'Claro' }, { valor: 'auto', texto: 'Como Windows' }], config.tema || 'oscuro', v => config.tema = v ?? 'oscuro')),
           marca('Iniciar con Windows', datos.inicioAutomatico, v => { datos.inicioAutomatico = v; enviar({ inicioAutomatico: v }); }),
           marca('Acceso directo en el escritorio de Windows', datos.accesoDirecto, v => { datos.accesoDirecto = v; enviar({ accesoDirecto: v }); }),
+          marca('Triple clic en el fondo del escritorio: ocultar o mostrar los widgets', config.ocultarConTripleClic !== false, v => config.ocultarConTripleClic = v),
           marca('Acomodar las ventanas nuevas según las reglas', config.organizar.activo, v => config.organizar.activo = v),
           marca('Buscar versiones nuevas una vez al día', config.actualizaciones.automatico !== false, v => config.actualizaciones.automatico = v),
         ),

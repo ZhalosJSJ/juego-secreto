@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.1
+
+- Triple clic en una parte vacía del fondo del escritorio: los widgets se esconden y queda solo el fondo; otro triple clic los vuelve a mostrar, sin quitarle el foco a lo que esté usando. Los widgets siguen funcionando mientras están ocultos, y al cambiar de escritorio o reiniciar la app vuelven a verse.
+- También desde la bandeja («Ocultar widgets») y con un atajo de teclado (acción `ocultar` en `atajos`).
+- Se apaga en Configuración → General o con `"ocultarConTripleClic": false` en `config.json`.
+- Aplicaciones: las elegidas perdían el ícono y no se abrían después de que el programa se actualizaba (Discord pasa a otra carpeta «app-x.y.z» y borra la anterior; las apps de la Tienda, como Claude o WhatsApp, cambian de carpeta con cada versión). Ahora la carpeta guarda la ruta de lo que está abierto, busca sola la versión nueva cuando la guardada ya no existe y abre las apps de la Tienda por su identificador (antes daba «Acceso denegado»).
+
 ## 0.8.0
 
 - Widget nuevo «Aplicaciones» (carpeta, como las del celular): una cuadrícula de íconos con las aplicaciones que están abiertas ahora (Discord, Chrome, Brave, música, video…). Un clic trae la ventana al frente; con varias ventanas, el siguiente clic pasa a la otra, y un número en el ícono dice cuántas hay.

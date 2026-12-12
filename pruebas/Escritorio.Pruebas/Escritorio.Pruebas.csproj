@@ -16,6 +16,7 @@
     <Compile Include="../../src/Escritorio/Teclas.cs" Link="App/Teclas.cs" />
     <Compile Include="../../src/Escritorio/Navegadores.cs" Link="App/Navegadores.cs" />
     <Compile Include="../../src/Escritorio/Carpetas.cs" Link="App/Carpetas.cs" />
+    <Compile Include="../../src/Escritorio/Clics.cs" Link="App/Clics.cs" />
   </ItemGroup>
 
   <ItemGroup>
