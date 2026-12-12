@@ -67,3 +67,8 @@ App nativa para Windows 11 (C# / .NET 10, WinForms + WebView2) que pone widgets 
 - Si existe, revisar el proyecto anterior de baterías del usuario (no se encontró en GitHub, Drive ni artifacts) para igualar su método.
 - Widgets del panel de Windows 11 (Win+W): proveedor con Windows App SDK + Adaptive Cards, empaquetado MSIX. Es otra pieza.
 - Firmar el .exe (evita el aviso de SmartScreen).
+- Mejoras acordadas, por tandas (una versión por tanda, probada por el usuario antes de subir):
+  - Hechas: tanda 1 (0.8.2) y tanda 2 (0.9.0).
+  - Tanda 3: tema/acento por escritorio y horario por escritorio (cambiar de escritorio según la hora).
+  - Tanda 4: medidor de RAM propio en la bandeja.
+  - Tanda 5: widget de calendario y tareas (la fuente la configura el usuario) y portapapeles con varias hojas (borrar una hoja descarta su historial).
