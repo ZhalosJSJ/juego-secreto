@@ -26,6 +26,15 @@ public static class Apariencia
         return lista.FirstOrDefault(d => d.Equals(pedido?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? lista[0];
     }
 
+    /// <summary>Un color «#rrggbb» (o «#rgb»), normalizado en minúsculas; null si no es un color.</summary>
+    public static string? Acento(string? color)
+    {
+        var limpio = (color ?? "").Trim().ToLowerInvariant();
+        if (limpio.Length == 4 && limpio[0] == '#')
+            limpio = $"#{limpio[1]}{limpio[1]}{limpio[2]}{limpio[2]}{limpio[3]}{limpio[3]}";
+        return limpio.Length == 7 && limpio[0] == '#' && limpio[1..].All(Uri.IsHexDigit) ? limpio : null;
+    }
+
     public const double OpacidadMinima = 0.2;
     public const int ZoomMinimo = 50;
     public const int ZoomMaximo = 200;

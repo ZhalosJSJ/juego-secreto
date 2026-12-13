@@ -120,8 +120,8 @@ public class EscritoriosPruebas
         Assert.Contains("\"ancho\": \"100%\"", texto);               // porcentajes como texto
         var copia = JsonSerializer.Deserialize<Config>(texto, Json.Opciones)!;
         Assert.Equal(texto, JsonSerializer.Serialize(copia, Json.Opciones));
-        Assert.Equal(["trabajo", "widgets"], copia.Escritorios.Keys);
-        Assert.Null(copia.Escritorios["widgets"].Widgets);          // «todos»
+        Assert.Equal(["general", "trabajo", "juegos"], copia.Escritorios.Keys);
+        Assert.Null(copia.Escritorios["general"].Widgets);          // «todos»
     }
 
     [Fact]

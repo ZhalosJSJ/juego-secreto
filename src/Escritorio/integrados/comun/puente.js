@@ -4,7 +4,7 @@
 //   Escritorio.al('baterias', d => …)         → recibe cada mensaje con ese «tipo»
 //   Escritorio.enviar({ accion: 'siguiente' }) → cualquier mensaje
 //   Escritorio.opcion('formato', '24')        → una «opción» del widget (?formato=12 en la dirección)
-//   Escritorio.al('apariencia', d => …)       → el tema o la opacidad cambiaron (ya aplicados en <html>)
+//   Escritorio.al('apariencia', d => …)       → el tema, el acento o la opacidad cambiaron (ya aplicados en <html>)
 //   Escritorio.diseno(['a', 'b'])             → los diseños de la página: pone <body data-diseno> (y lo cambia en vivo)
 //   Escritorio.al('diseno', d => …)           → el diseño cambió (para las páginas que dibujan distinto según el diseño)
 window.Escritorio = (() => {
@@ -15,14 +15,29 @@ window.Escritorio = (() => {
 
   const raiz = document.documentElement;
 
-  // Tema y opacidad del fondo: llegan en la dirección y, en vivo, con {tipo:"apariencia"} (vista previa de la configuración).
-  function aparecer(tema, opacidad) {
+  // Tema, acento y opacidad del fondo: llegan en la dirección y, en vivo, con {tipo:"apariencia"}
+  // (vista previa de la configuración o cambio de escritorio).
+  function aparecer(tema, opacidad, acento) {
     raiz.dataset.tema = ['claro', 'auto'].includes(tema) ? tema : 'oscuro';
+    ponerAcento(acento);
     const o = Number(opacidad);
     if (o > 0 && o < 1) { raiz.dataset.vidrio = ''; raiz.style.setProperty('--opacidad', String(o)); }
     else { delete raiz.dataset.vidrio; raiz.style.removeProperty('--opacidad'); }
   }
-  aparecer(opcion('tema', 'oscuro'), opcion('opacidad', '1'));
+  aparecer(opcion('tema', 'oscuro'), opcion('opacidad', '1'), opcion('acento', ''));
+
+  // Un acento propio pisa el del tema; el texto sobre él va oscuro o claro según cuánta luz tenga.
+  function ponerAcento(acento) {
+    if (!/^#[0-9a-f]{6}$/i.test(acento || '')) {
+      raiz.style.removeProperty('--acento');
+      raiz.style.removeProperty('--sobre-acento');
+      return;
+    }
+    const canal = i => { const c = parseInt(acento.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const luz = 0.2126 * canal(1) + 0.7152 * canal(3) + 0.0722 * canal(5);
+    raiz.style.setProperty('--acento', acento);
+    raiz.style.setProperty('--sobre-acento', luz > 0.35 ? '#06101c' : '#ffffff');
+  }
 
   // Diseños: la página dice cuáles tiene (Escritorio.diseno([...])) y se pone en <body data-diseno>.
   let disenos = null;
@@ -45,7 +60,7 @@ window.Escritorio = (() => {
     cuerpo.style.animation = '';
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) entrar(); });
-  oyentes.apariencia = [d => { aparecer(d.tema, d.opacidad); if (d.diseno) ponerDiseno(d.diseno); }];
+  oyentes.apariencia = [d => { aparecer(d.tema, d.opacidad, d.acento); if (d.diseno) ponerDiseno(d.diseno); }];
   oyentes.salir = [() => raiz.classList.add('saliendo')];
   oyentes.entrar = [entrar];
 

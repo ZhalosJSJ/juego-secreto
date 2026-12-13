@@ -17,7 +17,7 @@ public class ConfigPruebas
         Assert.Equal("oscuro", config.Tema);
         Assert.True(config.Actualizaciones.Automatico);
         Assert.Contains("/", config.Actualizaciones.Repositorio);
-        Assert.Equal(["trabajo", "widgets"], config.Escritorios.Keys);
+        Assert.Equal(["general", "trabajo", "juegos"], config.Escritorios.Keys);
         Assert.Equal("secundaria", config.Pantalla);
         Assert.Equal("no", config.Widgets["gran-sabio"].Entorno!["NAVEGADOR"]);
         Assert.Equal("tarjeta", config.Widgets["reproductor"].Opciones!["diseno"]);

@@ -34,6 +34,10 @@ public sealed class Config
     [JsonPropertyName("tema")]
     public string Tema { get; set; } = "oscuro";
 
+    /// <summary>Color de acento de los widgets («#ff4d6d»); si falta, el del tema.</summary>
+    [JsonPropertyName("acento")]
+    public string? Acento { get; set; }
+
     /// <summary>Efecto de las ventanas de los widgets incluidos: «ninguno», «acrilico» (vidrio esmerilado) o «desenfoque».</summary>
     [JsonPropertyName("efecto")]
     public string Efecto { get; set; } = "ninguno";
@@ -52,7 +56,7 @@ public sealed class Config
     [JsonPropertyName("formato")]
     public int Formato { get; set; }
 
-    public const int FormatoActual = 4;
+    public const int FormatoActual = 5;
 
     public static readonly string[] AccionesDeAtajo = ["alternar", "siguiente", "anterior", "libre", "configuracion", "ocultar"];
 
@@ -128,10 +132,13 @@ public sealed class Config
         },
         Escritorios =
         {
+            // Los tres de fábrica: se pueden cambiar o quitar.
+            ["general"] = EscritorioGeneral(),
             ["trabajo"] = new Escritorio
             {
                 Titulo = "Trabajo",
                 Apilar = "derecha",
+                Acento = AcentoTrabajo,
                 Widgets = new()
                 {
                     ["reloj"] = new WidgetEnEscritorio(),
@@ -145,13 +152,36 @@ public sealed class Config
                     new Regla { Programa = "Discord.exe", Pantalla = "secundaria", Lado = "izquierda", Ancho = Medida.Porcentaje(100), Alto = Medida.Porcentaje(100) },
                 },
             },
-            ["widgets"] = new Escritorio
-            {
-                Titulo = "Solo widgets",
-                Apilar = "derecha",
-            },
+            ["juegos"] = EscritorioJuegos(),
         },
     };
+
+    const string AcentoTrabajo = "#5aa9ff";
+
+    static Escritorio EscritorioGeneral() => new() { Titulo = "General", Apilar = "derecha" };
+
+    static Escritorio EscritorioJuegos() => new()
+    {
+        Titulo = "Juegos",
+        Apilar = "derecha",
+        Tema = "oscuro",
+        Acento = "#ff4d6d",
+        Widgets = new()
+        {
+            ["reloj"] = new WidgetEnEscritorio(),
+            ["rendimiento"] = new WidgetEnEscritorio(),
+            ["reproductor"] = new WidgetEnEscritorio(),
+            ["baterias"] = new WidgetEnEscritorio(),
+        },
+    };
+
+    /// <summary>El tema que ven los widgets en un escritorio: el suyo, o el general.</summary>
+    public string TemaDe(Escritorio? escritorio) =>
+        string.IsNullOrWhiteSpace(escritorio?.Tema) ? Tema : escritorio!.Tema!;
+
+    /// <summary>El acento que ven los widgets en un escritorio: el suyo, el general o ninguno (el del tema).</summary>
+    public string? AcentoDe(Escritorio? escritorio) =>
+        Apariencia.Acento(escritorio?.Acento) ?? Apariencia.Acento(Acento);
 
     /// <summary>
     /// Pone al día una configuración de una versión anterior: agrega los widgets incluidos que no
@@ -163,8 +193,39 @@ public sealed class Config
             return false;
         foreach (var (id, plantilla) in IncluidosQueFaltan())
             Widgets[IdLibre(id)] = plantilla;
+        if (Formato < 5)
+            AgregarEscritoriosDeFabrica();
         Formato = FormatoActual;
         return true;
+    }
+
+    /// <summary>
+    /// Formato 5: los escritorios de fábrica son General, Trabajo y Juegos. El «Solo widgets» de antes, si
+    /// nadie lo tocó, pasa a llamarse General (conserva su id para no perder posiciones); el Trabajo de fábrica
+    /// recibe su acento; Juegos se agrega si no hay uno con ese id. Lo que el usuario cambió no se toca.
+    /// </summary>
+    void AgregarEscritoriosDeFabrica()
+    {
+        bool hayGeneral = Escritorios.ContainsKey("general");
+        if (!hayGeneral && Escritorios.TryGetValue("widgets", out var soloWidgets)
+            && soloWidgets.Titulo == "Solo widgets" && soloWidgets.Widgets is null && soloWidgets.Ventanas.Count == 0)
+        {
+            soloWidgets.Titulo = "General";
+            hayGeneral = true;
+        }
+        if (!hayGeneral)
+            Escritorios["general"] = EscritorioGeneral();
+        if (Escritorios.TryGetValue("trabajo", out var trabajo) && trabajo.Titulo == "Trabajo" && trabajo.Tema is null && trabajo.Acento is null)
+            trabajo.Acento = AcentoTrabajo;
+        if (!Escritorios.ContainsKey("juegos"))
+        {
+            var juegos = EscritorioJuegos();
+            // Solo los widgets que existen en esta configuración.
+            foreach (var id in juegos.Widgets!.Keys.ToList())
+                if (!Widgets.ContainsKey(id))
+                    juegos.Widgets.Remove(id);
+            Escritorios["juegos"] = juegos;
+        }
     }
 
     /// <summary>Los widgets incluidos en la app que todavía no están en esta configuración, con su plantilla.</summary>
@@ -292,6 +353,18 @@ public sealed class Escritorio
 
     /// <summary>Fondo de pantalla por pantalla («principal», «secundaria» o número) → ruta de la imagen.</summary>
     [JsonPropertyName("fondos")] public Dictionary<string, string>? Fondos { get; set; }
+
+    /// <summary>Tema de los widgets en este escritorio («oscuro», «claro», «auto»); si falta, el general.</summary>
+    [JsonPropertyName("tema")] public string? Tema { get; set; }
+
+    /// <summary>Color de acento en este escritorio («#ff4d6d»); si falta, el general.</summary>
+    [JsonPropertyName("acento")] public string? Acento { get; set; }
+
+    /// <summary>Franjas en las que la app cambia sola a este escritorio.</summary>
+    [JsonPropertyName("horario")] public List<Franja>? Horario { get; set; }
+
+    /// <summary>Al terminar una franja: «anterior», «libre» o el id de otro escritorio. Si falta, se queda.</summary>
+    [JsonPropertyName("alTerminar")] public string? AlTerminar { get; set; }
 
     public string Nombre(string id) => string.IsNullOrWhiteSpace(Titulo) ? id : Titulo!;
 
@@ -436,6 +509,9 @@ public sealed class Estado
 
     /// <summary>Lo elegido en cada widget «carpeta»: id del widget → sus aplicaciones.</summary>
     [JsonPropertyName("carpetas")] public Dictionary<string, CarpetaEstado> Carpetas { get; set; } = new();
+
+    /// <summary>El horario de los escritorios está en pausa (desde la bandeja).</summary>
+    [JsonPropertyName("horarioPausado")] public bool HorarioPausado { get; set; }
 }
 
 /// <summary>Posición elegida por el usuario, relativa al área de trabajo de la pantalla del widget.</summary>

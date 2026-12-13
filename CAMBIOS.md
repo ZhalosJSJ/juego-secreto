@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.10.0
+
+- Tema y acento por escritorio: en Configuración → Escritorios, cada escritorio puede tener su propio tema (oscuro, claro o como Windows) y su color de acento. Sin ellos usa los generales. En Configuración → General hay además un color de acento general. Al cambiar de escritorio, los widgets que siguen en pantalla cambian de color en el momento.
+- Escritorios de fábrica: General, Trabajo (acento azul) y Juegos (oscuro, acento rojo, con reloj, rendimiento, reproductor y baterías). Se pueden cambiar o quitar. En una configuración anterior, «Solo widgets» pasa a llamarse General si no se tocó, y se agrega Juegos.
+- Horario por escritorio: franjas como «lun-vie, 09:00 a 18:00». Al empezar una franja, la app cambia sola a ese escritorio. Si usted cambia a otro a mano, se respeta hasta la próxima franja. Al terminar puede quedarse, volver al escritorio anterior, pasar a libre o ir a otro. Una franja con «hasta» menor que «desde» sigue después de la medianoche.
+- «Pausar horario» en el menú de la bandeja. Al reanudar no cambia nada hasta la próxima franja.
+
 ## 0.9.0
 
 - Efecto de vidrio en los widgets incluidos: «Acrílico» (vidrio esmerilado) o «Desenfoque», en Configuración → General. Se mantiene aunque el widget no esté activo, a diferencia de Mica.

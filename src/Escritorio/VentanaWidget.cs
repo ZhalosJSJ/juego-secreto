@@ -32,6 +32,7 @@ internal sealed class VentanaWidget : Form
     readonly Color fondo;
     // Apariencia actual (cambia en vivo con la vista previa de la configuración).
     string tema;
+    string? acento;
     string efecto;
     double opacidad;
     int zoom;
@@ -55,7 +56,8 @@ internal sealed class VentanaWidget : Form
         Ajustes = ajustes;
         fijo = ajustes.Fijo;
         fondo = LeerColor(ajustes.Fondo);
-        tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? app.Config.Tema;
+        tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? app.Config.TemaDe(app.EscritorioActual);
+        acento = app.Config.AcentoDe(app.EscritorioActual);
         efecto = Apariencia.Efecto(app.Config.Efecto);
         opacidad = Apariencia.Opacidad(ajustes.Opacidad);
         zoom = Apariencia.Zoom(ajustes.Zoom);
@@ -186,18 +188,19 @@ internal sealed class VentanaWidget : Form
     }
 
     /// <summary>Cambia la apariencia en vivo (vista previa de la configuración, o al deshacerla).</summary>
-    public void CambiarApariencia(string tema, string efecto, double opacidad, int zoom, string? diseno)
+    public void CambiarApariencia(string tema, string? acento, string efecto, double opacidad, int zoom, string? diseno)
     {
         if (IsDisposed)
             return;
         this.tema = tema;
+        this.acento = acento;
         this.efecto = Apariencia.Efecto(efecto);
         this.opacidad = Apariencia.Opacidad(opacidad);
         this.zoom = Apariencia.Zoom(zoom);
         AplicarVidrio();
         if (web.CoreWebView2 is not null)
             web.ZoomFactor = this.zoom / 100.0;
-        Enviar(JsonSerializer.Serialize(new { tipo = "apariencia", tema = this.tema, opacidad = FondoDePagina, diseno = Apariencia.Diseno(Ajustes.Integrado, diseno) }));
+        Enviar(JsonSerializer.Serialize(new { tipo = "apariencia", tema = this.tema, acento = this.acento ?? "", opacidad = FondoDePagina, diseno = Apariencia.Diseno(Ajustes.Integrado, diseno) }));
     }
 
     /// <summary>La página se desvanece (los widgets incluidos) antes de esconderse o cerrarse.</summary>
@@ -446,6 +449,8 @@ internal sealed class VentanaWidget : Form
         var pares = new List<string>();
         if (Ajustes.Opciones is null || !Ajustes.Opciones.ContainsKey("tema"))
             pares.Add($"tema={Uri.EscapeDataString(tema)}");
+        if (acento is not null)
+            pares.Add($"acento={Uri.EscapeDataString(acento)}");
         if (FondoDePagina < 1)
             pares.Add($"opacidad={Apariencia.Numero(FondoDePagina)}");
         foreach (var (clave, valor) in Ajustes.Opciones ?? new())

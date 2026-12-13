@@ -26,6 +26,7 @@
     label.marca { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tinta); padding-bottom: 6px; }
     input[type=text], input[type=number], input[type=url], select { font: inherit; color: var(--tinta); background: #0a1322; border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px; min-width: 0; }
     input[type=number] { width: 84px; }
+    input[type=time] { font: inherit; color: var(--tinta); background: #0a1322; border: 1px solid var(--borde); border-radius: 6px; padding: 4px 8px; color-scheme: dark; }
     input[type=text].corto { width: 110px; }
     input[type=text].medio { width: 180px; }
     input[type=text].largo { width: 100%; }
@@ -101,6 +102,13 @@
       const titulo = el('span', {}, `${etiqueta}: ${valor} %`);
       return el('label', { class: 'campo' }, titulo, el('input', { type: 'range', min, max, value: valor, oninput: e => { titulo.textContent = `${etiqueta}: ${e.target.value} %`; oninput(Number(e.target.value)); } }));
     }
+    // Color de acento: una casilla «propio» y el color; sin la casilla, null (el general o el del tema).
+    function campoAcento(etiqueta, valor, alCambiar, colorInicial = '#86e6ff') {
+      const color = el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(valor || '') ? valor : colorInicial, disabled: !valor, oninput: e => alCambiar(e.target.value) });
+      const casilla = el('input', { type: 'checkbox', checked: !!valor, onchange: e => { color.disabled = !e.target.checked; alCambiar(e.target.checked ? color.value : null); } });
+      return el('label', { class: 'campo' }, etiqueta, el('span', { class: 'fila' }, casilla, color));
+    }
+    const TEMAS = [{ valor: 'oscuro', texto: 'Oscuro' }, { valor: 'claro', texto: 'Claro' }, { valor: 'auto', texto: 'Como Windows' }];
     const opcionesLados = () => datos.lados.map(l => ({ valor: l, texto: l }));
     const opcionesPantallas = () => datos.pantallas.map(p => ({ valor: p.valor, texto: p.texto })).concat([{ valor: 'secundaria', texto: 'Secundaria (la primera que no es principal)' }, { valor: 'principal', texto: 'Principal' }].filter(x => !datos.pantallas.some(p => p.valor === x.valor)));
     const medidaATexto = m => m === null || m === undefined ? '' : String(m);
@@ -123,7 +131,8 @@
       s.append(el('div', { class: 'tarjeta' },
         el('div', { class: 'fila' },
           campo('Pantalla de los widgets', selector(opcionesPantallas(), config.pantalla, v => config.pantalla = v ?? 'secundaria')),
-          campo('Tema de los widgets', selector([{ valor: 'oscuro', texto: 'Oscuro' }, { valor: 'claro', texto: 'Claro' }, { valor: 'auto', texto: 'Como Windows' }], config.tema || 'oscuro', v => config.tema = v ?? 'oscuro')),
+          campo('Tema de los widgets', selector(TEMAS, config.tema || 'oscuro', v => config.tema = v ?? 'oscuro')),
+          campoAcento('Color de acento (sin marcar: el del tema)', config.acento, v => { if (v) config.acento = v; else delete config.acento; }),
           campo('Efecto de las ventanas', selector([{ valor: 'ninguno', texto: 'Ninguno (opacas)' }, { valor: 'acrilico', texto: 'Acrílico (vidrio esmerilado)' }, { valor: 'desenfoque', texto: 'Desenfoque' }], config.efecto || 'ninguno', v => config.efecto = v ?? 'ninguno')),
           marca('Iniciar con Windows', datos.inicioAutomatico, v => { datos.inicioAutomatico = v; enviar({ inicioAutomatico: v }); }),
           marca('Acceso directo en el escritorio de Windows', datos.accesoDirecto, v => { datos.accesoDirecto = v; enviar({ accesoDirecto: v }); }),
@@ -131,7 +140,7 @@
           marca('Acomodar las ventanas nuevas según las reglas', config.organizar.activo, v => config.organizar.activo = v),
           marca('Buscar versiones nuevas una vez al día', config.actualizaciones.automatico !== false, v => config.actualizaciones.automatico = v),
         ),
-        el('p', { class: 'nota' }, 'El tema, el efecto, la opacidad y el tamaño se ven al instante en los widgets abiertos. Si cierra esta ventana sin guardar, vuelven a como estaban.'),
+        el('p', { class: 'nota' }, 'El tema, el acento, el efecto, la opacidad y el tamaño se ven al instante en los widgets abiertos. Si cierra esta ventana sin guardar, vuelven a como estaban. Cada escritorio puede tener su propio tema y acento (pestaña Escritorios).'),
         el('p', { class: 'nota' }, datos.instalado ? `Instalado · versión ${datos.version}` : `Sin instalar (se ejecuta desde donde está) · versión ${datos.version}`),
       ));
       s.append(el('h3', {}, 'Reproductor y navegadores'));
@@ -260,6 +269,13 @@
             campo('Apilar los widgets', selector([{ valor: 'derecha', texto: 'En columna a la derecha' }, { valor: 'izquierda', texto: 'En columna a la izquierda' }], e.apilar ?? null, v => { if (v === null) delete e.apilar; else e.apilar = v; }, 'No: cada uno en su lado')),
             campo('Se activa solo al abrir (programas separados por coma)', texto((e.activarCon || []).join(', '), v => { const lista = v.split(',').map(x => x.trim()).filter(Boolean); if (lista.length) e.activarCon = lista; else delete e.activarCon; }, 'largo', { placeholder: 'League of Legends.exe, VALORANT-Win64-Shipping.exe' })),
           ),
+          el('h3', {}, 'Tema de este escritorio'),
+          el('div', { class: 'fila' },
+            campo('Tema', selector(TEMAS, e.tema ?? null, v => { if (v === null) delete e.tema; else e.tema = v; }, 'El general')),
+            campoAcento('Acento propio (sin marcar: el general)', e.acento, v => { if (v) e.acento = v; else delete e.acento; }),
+          ),
+          el('h3', {}, 'Horario'),
+          horarioDe(id, e),
           el('h3', {}, 'Fondos de pantalla de este escritorio'),
           el('div', { class: 'fila' }, datos.pantallas.map(p => campo(`${p.texto}: imagen (vacío = no cambiar)`, texto((e.fondos || {})[p.valor], v => { e.fondos = e.fondos || {}; if (v.trim()) e.fondos[p.valor] = v.trim(); else delete e.fondos[p.valor]; if (Object.keys(e.fondos).length === 0) delete e.fondos; }, 'medio', { placeholder: 'C:\\Imágenes\\fondo.jpg' })))),
           el('h3', {}, 'Widgets de este escritorio'),
@@ -277,6 +293,28 @@
       )));
       return s;
     }
+    // Franjas en las que la app cambia sola a este escritorio, y adónde ir al terminar.
+    function horarioDe(id, e) {
+      const caja = el('div');
+      const franjas = e.horario || [];
+      if (franjas.length === 0) caja.append(el('p', { class: 'nota' }, 'Sin horario: solo se entra a mano, con su atajo o al abrir uno de sus programas.'));
+      franjas.forEach((f, i) => caja.append(el('div', { class: 'fila' },
+        campo('Días', texto(f.dias, v => f.dias = v, 'medio', { placeholder: 'lun-vie, sab, todos' })),
+        campo('Desde', el('input', { type: 'time', value: hora(f.desde), oninput: ev => f.desde = ev.target.value })),
+        campo('Hasta', el('input', { type: 'time', value: hora(f.hasta), oninput: ev => f.hasta = ev.target.value })),
+        el('button', { class: 'boton chico peligro', onclick: () => { franjas.splice(i, 1); if (franjas.length) e.horario = franjas; else delete e.horario; pintar(); } }, 'Quitar'),
+      )));
+      const otros = Object.entries(config.escritorios).filter(([k]) => k !== id).map(([k, x]) => ({ valor: k, texto: `Ir a «${x.titulo || k}»` }));
+      caja.append(el('div', { class: 'fila' },
+        el('button', { class: 'boton', onclick: () => { e.horario = franjas.concat([{ dias: 'lun-vie', desde: '09:00', hasta: '18:00' }]); pintar(); } }, '+ Franja'),
+        franjas.length ? campo('Al terminar la franja', selector([{ valor: 'anterior', texto: 'Volver al escritorio anterior' }, { valor: 'libre', texto: 'Pasar a libre' }].concat(otros), e.alTerminar ?? null, v => { if (v === null) delete e.alTerminar; else e.alTerminar = v; }, 'Quedarse en este')) : null,
+      ));
+      if (franjas.length) caja.append(el('p', { class: 'nota' }, 'Al empezar una franja se cambia a este escritorio. Si usted cambia a otro a mano, se respeta hasta la próxima franja. Si «hasta» es menor que «desde», la franja sigue después de la medianoche. Se pausa desde el ícono de la bandeja.'));
+      return caja;
+    }
+    // «9:00» → «09:00», para el campo de hora.
+    const hora = t => { const m = /^(\d{1,2}):(\d{2})$/.exec((t || '').trim()); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : (t || ''); };
+
     function listaOrdenada(e) {
       const orden = Object.keys(e.widgets).filter(id => id in config.widgets).concat(Object.keys(config.widgets).filter(id => !(id in e.widgets)));
       const ul = el('ul', { class: 'orden' });

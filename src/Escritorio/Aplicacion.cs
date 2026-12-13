@@ -32,6 +32,9 @@ internal sealed class Aplicacion : ApplicationContext
     int vueltaOcultar;
     readonly System.Windows.Forms.Timer escalonado = new() { Interval = 4000 };
     readonly System.Windows.Forms.Timer atenuador = new() { Interval = 80 };
+    // Horario de los escritorios: se revisa cada 15 s (un cambio llega a lo sumo 15 s tarde).
+    readonly System.Windows.Forms.Timer reloj = new() { Interval = 15000 };
+    readonly SeguidorDeHorario horario = new();
     readonly Dictionary<int, Action> accionesDeAtajo = new();
     Dictionary<string, WidgetEfectivo> efectivos = new();
     VentanaWidget? ventanaAjustes;
@@ -64,6 +67,7 @@ internal sealed class Aplicacion : ApplicationContext
         comandos.Recibido += Ejecutar;
         comandos.Atajo += id => { if (accionesDeAtajo.TryGetValue(id, out var accion)) accion(); };
         atenuador.Tick += (_, _) => RevisarAtenuacion();
+        reloj.Tick += (_, _) => RevisarHorario();
 
         bandeja = new NotifyIcon { Icon = Icono, Text = "Escritorio", ContextMenuStrip = menu, Visible = true };
         bandeja.BalloonTipClicked += (_, _) =>
@@ -89,7 +93,10 @@ internal sealed class Aplicacion : ApplicationContext
         fondos = new Fondos(this);
         tripleClic = new ClicsEnEscritorio(this, AlternarOcultos);
         if (escritorioPedido is not null)
+        {
             Estado.Escritorio = IdEscritorio(escritorioPedido);
+            horario.Reiniciar(Horario.Activa(Config.Escritorios, DateTime.Now), Estado.Escritorio);  // lo pedido manda hasta la próxima franja
+        }
         AplicarEscritorio();
         // Unos segundos después, los pesados (Gran Sabio, reproductor, baterías…), para no competir con el inicio de Windows.
         escalonado.Tick += (_, _) =>
@@ -97,6 +104,8 @@ internal sealed class Aplicacion : ApplicationContext
             escalonado.Stop();
             arrancando = false;
             AplicarEscritorio();
+            RevisarHorario();  // si al arrancar corre una franja, se entra a su escritorio
+            reloj.Start();
         };
         escalonado.Start();
         // Si la app se cerró a medias con un fondo cambiado, esto lo restaura; si no, pone el del escritorio actual.
@@ -220,6 +229,7 @@ internal sealed class Aplicacion : ApplicationContext
         Estado.Escritorio = id;
         GuardarEstado();
         AplicarEscritorio();
+        AplicarApariencia(Config);  // los widgets que siguen en pantalla toman el tema y el acento del escritorio nuevo
         var escritorio = EscritorioActual;
         if (escritorio?.Fondos is not null || Estado.FondosOriginales is not null)
             fondos.Aplicar(escritorio?.Fondos);
@@ -230,6 +240,30 @@ internal sealed class Aplicacion : ApplicationContext
         }
         int movidas = organizador.AlEntrarA(escritorio);
         Avisar($"Escritorio «{escritorio.Nombre(Estado.Escritorio!)}»: {(movidas == 1 ? "1 ventana acomodada" : $"{movidas} ventanas acomodadas")}.");
+    }
+
+    // --- Horario: cada escritorio puede tener franjas en las que la app cambia a él sola ---
+
+    void RevisarHorario()
+    {
+        if (Estado.HorarioPausado)
+            return;
+        var cambio = horario.Revisar(Horario.Activa(Config.Escritorios, DateTime.Now), EscritorioActualId, Config.Escritorios);
+        if (cambio is { } c)
+        {
+            Registro.Info($"Horario: cambio al escritorio «{c.Destino ?? "libre"}»");
+            CambiarEscritorio(c.Destino);
+        }
+    }
+
+    void AlternarPausaHorario()
+    {
+        Estado.HorarioPausado = !Estado.HorarioPausado;
+        GuardarEstado();
+        // Al reanudar no se salta a ningún lado: el horario vuelve a mandar desde la próxima franja.
+        if (!Estado.HorarioPausado)
+            horario.Reiniciar(Horario.Activa(Config.Escritorios, DateTime.Now), EscritorioActualId);
+        Avisar(Estado.HorarioPausado ? "Horario en pausa: los escritorios no cambian solos." : "Horario activo de nuevo (desde la próxima franja).");
     }
 
     /// <summary>Órdenes que llegan desde otra copia del programa (Escritorio.exe --escritorio …, o una actualización).</summary>
@@ -376,6 +410,7 @@ internal sealed class Aplicacion : ApplicationContext
     /// <summary>Un widget escondido volvió a verse: se le manda lo de ahora (lo que cambió mientras tanto no le llegó).</summary>
     public void WidgetVisibleDeNuevo(VentanaWidget ventana)
     {
+        AplicarApariencia(Config, ventana);  // pudo cambiar de escritorio (y de tema) mientras estaba suspendido
         switch (ventana.Ajustes.Integrado)
         {
             case "baterias": baterias.Pedir(ventana); break;
@@ -729,8 +764,13 @@ internal sealed class Aplicacion : ApplicationContext
                 if (!string.IsNullOrWhiteSpace(texto) && !Teclas.TryParse(texto, out _, out var error))
                     throw new JsonException($"Atajo de «{accion}»: {error}");
             foreach (var (id, escritorio) in nueva.Escritorios)
+            {
                 if (!string.IsNullOrWhiteSpace(escritorio.Atajo) && !Teclas.TryParse(escritorio.Atajo, out _, out var error))
                     throw new JsonException($"Atajo del escritorio «{escritorio.Nombre(id)}»: {error}");
+                foreach (var franja in escritorio.Horario ?? [])
+                    if (Horario.Validar(franja) is { } problema)
+                        throw new JsonException($"Horario del escritorio «{escritorio.Nombre(id)}»: {problema}");
+            }
             nueva.Formato = Config.FormatoActual;
             Config = nueva;
             GuardarConfig();
@@ -764,11 +804,16 @@ internal sealed class Aplicacion : ApplicationContext
     void AplicarApariencia(Config config)
     {
         foreach (var ventana in widgets.Where(w => !w.IsDisposed && !w.Cerrando))
-        {
-            var ajustes = config.Widgets.GetValueOrDefault(ventana.Id) ?? ventana.Ajustes;
-            var tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? config.Tema;
-            ventana.CambiarApariencia(tema, config.Efecto, ajustes.Opacidad, ajustes.Zoom, ajustes.Opciones?.GetValueOrDefault("diseno"));
-        }
+            AplicarApariencia(config, ventana);
+    }
+
+    /// <summary>El tema y el acento son los del escritorio actual (o los generales), tal como están en esa configuración.</summary>
+    void AplicarApariencia(Config config, VentanaWidget ventana)
+    {
+        var escritorio = Estado.Escritorio is { } id ? config.Escritorios.GetValueOrDefault(id) : null;
+        var ajustes = config.Widgets.GetValueOrDefault(ventana.Id) ?? ventana.Ajustes;
+        var tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? config.TemaDe(escritorio);
+        ventana.CambiarApariencia(tema, config.AcentoDe(escritorio), config.Efecto, ajustes.Opacidad, ajustes.Zoom, ajustes.Opciones?.GetValueOrDefault("diseno"));
     }
 
     /// <summary>Tras cambiar la configuración en memoria: se rehacen los widgets y los atajos.</summary>
@@ -925,6 +970,12 @@ internal sealed class Aplicacion : ApplicationContext
         {
             Checked = widgetsOcultos,
         });
+        bool hayHorario = Horario.HayHorarios(Config.Escritorios.Values);
+        menu.Items.Add(new ToolStripMenuItem(hayHorario ? "Pausar horario" : "Pausar horario (ningún escritorio tiene)", null, (_, _) => AlternarPausaHorario())
+        {
+            Checked = Estado.HorarioPausado,
+            Enabled = hayHorario || Estado.HorarioPausado,
+        });
         menu.Items.Add("Configuración…", null, (_, _) => AbrirAjustes());
         menu.Items.Add(new ToolStripSeparator());
 
@@ -1040,6 +1091,7 @@ internal sealed class Aplicacion : ApplicationContext
     {
         SystemEvents.DisplaySettingsChanged -= PantallasCambiaron;
         atenuador.Stop();
+        reloj.Dispose();
         escalonado.Dispose();
         tripleClic.Dispose();
         if (atenuando)

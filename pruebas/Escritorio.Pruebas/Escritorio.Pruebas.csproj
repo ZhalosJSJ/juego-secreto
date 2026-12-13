@@ -18,6 +18,7 @@
     <Compile Include="../../src/Escritorio/Carpetas.cs" Link="App/Carpetas.cs" />
     <Compile Include="../../src/Escritorio/Clics.cs" Link="App/Clics.cs" />
     <Compile Include="../../src/Escritorio/Apariencia.cs" Link="App/Apariencia.cs" />
+    <Compile Include="../../src/Escritorio/Horario.cs" Link="App/Horario.cs" />
   </ItemGroup>
 
   <ItemGroup>
