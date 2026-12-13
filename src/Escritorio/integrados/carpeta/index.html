@@ -90,7 +90,9 @@
     const iconos = {};          // programa → data URL (la app manda cada ícono una sola vez)
     let datos = { todas: true, items: [], disponibles: [] };
     let editando = false;
-    $('titulo').textContent = Escritorio.opcion('titulo', 'Aplicaciones');
+    // El nombre del widget: llega en la dirección y, en vivo, mientras se escribe en la configuración.
+    $('titulo').textContent = Escritorio.opcion('titulo', '') || 'Aplicaciones';
+    Escritorio.al('apariencia', d => { $('titulo').textContent = (d.titulo || '').trim() || 'Aplicaciones'; });
 
     const clave = p => (p || '').toLowerCase();
 

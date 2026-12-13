@@ -188,7 +188,7 @@ internal sealed class VentanaWidget : Form
     }
 
     /// <summary>Cambia la apariencia en vivo (vista previa de la configuración, o al deshacerla).</summary>
-    public void CambiarApariencia(string tema, string? acento, string efecto, double opacidad, int zoom, string? diseno)
+    public void CambiarApariencia(string tema, string? acento, string efecto, double opacidad, int zoom, string? diseno, string? titulo)
     {
         if (IsDisposed)
             return;
@@ -200,7 +200,7 @@ internal sealed class VentanaWidget : Form
         AplicarVidrio();
         if (web.CoreWebView2 is not null)
             web.ZoomFactor = this.zoom / 100.0;
-        Enviar(JsonSerializer.Serialize(new { tipo = "apariencia", tema = this.tema, acento = this.acento ?? "", opacidad = FondoDePagina, diseno = Apariencia.Diseno(Ajustes.Integrado, diseno) }));
+        Enviar(JsonSerializer.Serialize(new { tipo = "apariencia", tema = this.tema, acento = this.acento ?? "", titulo = titulo ?? "", opacidad = FondoDePagina, diseno = Apariencia.Diseno(Ajustes.Integrado, diseno) }));
     }
 
     /// <summary>La página se desvanece (los widgets incluidos) antes de esconderse o cerrarse.</summary>
@@ -451,6 +451,9 @@ internal sealed class VentanaWidget : Form
             pares.Add($"tema={Uri.EscapeDataString(tema)}");
         if (acento is not null)
             pares.Add($"acento={Uri.EscapeDataString(acento)}");
+        // El nombre que el usuario le puso al widget (la carpeta lo muestra arriba).
+        if (!string.IsNullOrWhiteSpace(Ajustes.Titulo) && Ajustes.Opciones?.ContainsKey("titulo") != true)
+            pares.Add($"titulo={Uri.EscapeDataString(Ajustes.Titulo)}");
         if (FondoDePagina < 1)
             pares.Add($"opacidad={Apariencia.Numero(FondoDePagina)}");
         foreach (var (clave, valor) in Ajustes.Opciones ?? new())

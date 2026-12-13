@@ -6,6 +6,8 @@
 - Escritorios de fábrica: General, Trabajo (acento azul) y Juegos (oscuro, acento rojo, con reloj, rendimiento, reproductor y baterías). Se pueden cambiar o quitar. En una configuración anterior, «Solo widgets» pasa a llamarse General si no se tocó, y se agrega Juegos.
 - Horario por escritorio: franjas como «lun-vie, 09:00 a 18:00». Al empezar una franja, la app cambia sola a ese escritorio. Si usted cambia a otro a mano, se respeta hasta la próxima franja. Al terminar puede quedarse, volver al escritorio anterior, pasar a libre o ir a otro. Una franja con «hasta» menor que «desde» sigue después de la medianoche.
 - «Pausar horario» en el menú de la bandeja. Al reanudar no cambia nada hasta la próxima franja.
+- Carpeta de aplicaciones: muestra arriba el nombre que se le puso en la configuración. Antes siempre decía «Aplicaciones», y con dos carpetas no se distinguían. Mientras se escribe el nombre, cambia en vivo.
+- Reproductor: ya no deja un error en el registro cuando la app que reproducía cierra su sesión justo mientras se lee.
 
 ## 0.9.0
 

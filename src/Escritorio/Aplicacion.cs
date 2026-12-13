@@ -813,7 +813,7 @@ internal sealed class Aplicacion : ApplicationContext
         var escritorio = Estado.Escritorio is { } id ? config.Escritorios.GetValueOrDefault(id) : null;
         var ajustes = config.Widgets.GetValueOrDefault(ventana.Id) ?? ventana.Ajustes;
         var tema = ajustes.Opciones?.GetValueOrDefault("tema") ?? config.TemaDe(escritorio);
-        ventana.CambiarApariencia(tema, config.AcentoDe(escritorio), config.Efecto, ajustes.Opacidad, ajustes.Zoom, ajustes.Opciones?.GetValueOrDefault("diseno"));
+        ventana.CambiarApariencia(tema, config.AcentoDe(escritorio), config.Efecto, ajustes.Opacidad, ajustes.Zoom, ajustes.Opciones?.GetValueOrDefault("diseno"), ajustes.Titulo);
     }
 
     /// <summary>Tras cambiar la configuración en memoria: se rehacen los widgets y los atajos.</summary>

@@ -218,6 +218,11 @@ internal sealed class Reproductor : IDisposable
         var propiedades = await sesion.TryGetMediaPropertiesAsync();
         var reproduccion = sesion.GetPlaybackInfo();
         var linea = sesion.GetTimelineProperties();
+        if (reproduccion is null || linea is null)
+        {
+            // La sesión se está cerrando (la app dejó de reproducir): en un momento llega el aviso del cambio.
+            return JsonSerializer.Serialize(new { tipo = "reproductor", estado = "nada", sesiones });
+        }
         var estado = reproduccion.PlaybackStatus switch
         {
             GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => "reproduciendo",
