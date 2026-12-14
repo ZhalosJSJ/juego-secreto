@@ -44,6 +44,30 @@ public class ConfigPruebas
     }
 
     [Fact]
+    public void ElGeneralDeFabricaDejaDeApilarSinTocarLoCambiado()
+    {
+        Assert.Null(Config.PorDefecto().Escritorios["general"].Apilar);
+
+        // Como la dejó la 0.10.0: el General (antes «Solo widgets») apilado a la derecha.
+        const string texto = """
+            { "formato": 5, "escritorios": {
+                "widgets": { "titulo": "General", "apilar": "derecha" },
+                "trabajo": { "titulo": "Trabajo", "apilar": "derecha" },
+                "mio": { "titulo": "General", "apilar": "derecha" } } }
+            """;
+        var config = JsonSerializer.Deserialize<Config>(texto, Json.Opciones)!;
+        Assert.True(config.Completar());
+        Assert.Null(config.Escritorios["widgets"].Apilar);
+        Assert.Equal("derecha", config.Escritorios["trabajo"].Apilar);
+        Assert.Equal("derecha", config.Escritorios["mio"].Apilar);
+
+        // Si después el usuario vuelve a apilarlo, se respeta.
+        config.Escritorios["widgets"].Apilar = "izquierda";
+        Assert.False(config.Completar());
+        Assert.Equal("izquierda", config.Escritorios["widgets"].Apilar);
+    }
+
+    [Fact]
     public void CaratulasEnLineaEstanActivasPorDefectoYSePuedenApagar()
     {
         Assert.True(JsonSerializer.Deserialize<Config>("{}", Json.Opciones)!.Reproductor.CaratulasEnLinea);

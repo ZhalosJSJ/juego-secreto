@@ -56,7 +56,7 @@ public sealed class Config
     [JsonPropertyName("formato")]
     public int Formato { get; set; }
 
-    public const int FormatoActual = 5;
+    public const int FormatoActual = 6;
 
     public static readonly string[] AccionesDeAtajo = ["alternar", "siguiente", "anterior", "libre", "configuracion", "ocultar"];
 
@@ -158,7 +158,8 @@ public sealed class Config
 
     const string AcentoTrabajo = "#5aa9ff";
 
-    static Escritorio EscritorioGeneral() => new() { Titulo = "General", Apilar = "derecha" };
+    // Sin apilar: cada widget queda donde el usuario lo dejó en el modo libre (ver Aplicacion.CalcularDistribucion).
+    static Escritorio EscritorioGeneral() => new() { Titulo = "General" };
 
     static Escritorio EscritorioJuegos() => new()
     {
@@ -195,6 +196,8 @@ public sealed class Config
             Widgets[IdLibre(id)] = plantilla;
         if (Formato < 5)
             AgregarEscritoriosDeFabrica();
+        if (Formato < 6)
+            GeneralSinApilar();
         Formato = FormatoActual;
         return true;
     }
@@ -226,6 +229,18 @@ public sealed class Config
                     juegos.Widgets.Remove(id);
             Escritorios["juegos"] = juegos;
         }
+    }
+
+    /// <summary>
+    /// Formato 6: el General de fábrica ya no apila los widgets a la derecha, sino que los deja donde están en
+    /// el modo libre. Solo si sigue como venía de fábrica (apilado a la derecha y sin lista propia de widgets).
+    /// </summary>
+    void GeneralSinApilar()
+    {
+        foreach (var (id, escritorio) in Escritorios)
+            if ((id == "general" || (id == "widgets" && escritorio.Titulo == "General"))
+                && escritorio.Apilar == "derecha" && escritorio.Widgets is null)
+                escritorio.Apilar = null;
     }
 
     /// <summary>Los widgets incluidos en la app que todavía no están en esta configuración, con su plantilla.</summary>

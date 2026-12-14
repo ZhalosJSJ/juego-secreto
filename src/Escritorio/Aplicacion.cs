@@ -458,7 +458,9 @@ internal sealed class Aplicacion : ApplicationContext
         foreach (var widget in lista)
         {
             var pantalla = widget.Pantalla is null ? porDefecto : Geometria.ElegirPantalla(pantallas, widget.Pantalla);
-            var guardada = Estado.Posiciones.GetValueOrDefault(ClavePosicion(widget.Id));
+            // En un escritorio que no apila, lo que no se movió ahí queda donde está en el modo libre.
+            var guardada = Estado.Posiciones.GetValueOrDefault(ClavePosicion(widget.Id))
+                ?? (escritorio is not null && escritorio.Apilar is null ? Estado.Posiciones.GetValueOrDefault(widget.Id) : null);
             // Se apilan los de la pantalla de los widgets que el usuario no haya movido a mano.
             if (escritorio?.Apilar is not null && pantalla.Nombre == porDefecto.Nombre && guardada is null)
                 apilables.Add(new Geometria.Apilable(widget.Id, Geometria.Escalado(widget.Ancho, porDefecto), Geometria.Escalado(widget.Alto, porDefecto)));
